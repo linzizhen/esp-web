@@ -68,6 +68,9 @@ const els = {
   // 第 11 周：交互上下文
   ctxTag: $('ctxTag'), ctxNote: $('ctxNote'), ctxObs: $('ctxObs'), ctxDerived: $('ctxDerived'),
   ctxKnown: $('ctxKnown'), ctxPending: $('ctxPending'), ctxConflicts: $('ctxConflicts'), ctxRule: $('ctxRule'),
+  // 第 12 周：用户偏好
+  prefsTag: $('prefsTag'), prefsNote: $('prefsNote'), prefsMuted: $('prefsMuted'), prefsVersions: $('prefsVersions'), prefsStats: $('prefsStats'),
+  prefEventKey: $('prefEventKey'), prefDecision: $('prefDecision'), prefTtl: $('prefTtl'), btnPrefApply: $('btnPrefApply'), btnPrefReset: $('btnPrefReset'), btnPrefRollback: $('btnPrefRollback'), prefResult: $('prefResult'),
   helpChannel: $('helpChannel'), helpId: $('helpId'), helpSteps: $('helpSteps'),
   helpNote: $('helpNote'), helpEvidence: $('helpEvidence'),
   helpHistory: $('helpHistory'), helpHistoryCount: $('helpHistoryCount'),
@@ -1724,7 +1727,7 @@ async function respondVisionAsk(decision, via) {
   try {
     await (await fetch('/api/vision/ask/respond', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ask_id: askId, decision, via: via || 'ui' }),
+      body: JSON.stringify({ ask_id: askId, decision, via: via || 'ui', remember: decision === 'ignore' }),
     })).json();
     VIS.ask = null;
     renderVisionAsk();
@@ -3310,7 +3313,7 @@ if (els.btnVoiceUseText) {
 
 // ---------------------------------------------------------------- 分页路由
 // 单页应用 + hash 路由：地址栏 #live / #collect / #records，刷新不丢页面。
-const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'records', 'ask', 'voice'];
+const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'prefs', 'records', 'ask', 'voice'];
 function showPage(name) {
   if (!PAGES.includes(name)) name = 'live';
   S.page = name;
@@ -3330,6 +3333,7 @@ function showPage(name) {
   if (name === 'cam') loadCam();   // 进入摄像头页立即刷新一次状态
   if (name === 'sources') loadSources();   // 进入多源页立即刷新
   if (name === 'context') loadContext();   // 进入上下文页立即刷新
+  if (name === 'prefs') loadPrefs();        // 进入偏好页立即刷新
   if (name === 'ask') loadNlCap(); // 进入自然语言页刷新能力说明（引擎/白名单）
   if (name === 'voice') voicePoll();   // 进入语音页立即同步一次全链状态
 }
@@ -3865,6 +3869,32 @@ function renderContext() {
 async function loadContext() { try { const j = await (await fetch('/api/context')).json(); CTX.data = j; renderContext(); } catch (_) { if (els.ctxNote) els.ctxNote.textContent = '读取上下文失败'; } }
 loadContext();
 setInterval(() => { if (S.page === 'context') loadContext(); }, 3000);
+
+/* ================= 第 12 周：用户偏好 ================= */
+const PREFS = { data: null };
+function renderPrefs() {
+  const d = PREFS.data; if (!els.prefsMuted || !d) return;
+  const prefs = d.prefs || { muted: {}, snoozed: {} };
+  const mutedKeys = Object.keys(prefs.muted || {}), snoozeKeys = Object.keys(prefs.snoozed || {});
+  if (els.prefsTag) { els.prefsTag.textContent = '版本 v' + d.version; els.prefsTag.className = 'tag ' + ((mutedKeys.length + snoozeKeys.length) ? 'tag-warn' : 'tag-ok'); }
+  if (els.prefsNote) els.prefsNote.textContent = `当前偏好版本 v${d.version}；静默 ${mutedKeys.length} 项，稍后 ${snoozeKeys.length} 项。`;
+  if (els.prefsMuted) {
+    const rows = [...mutedKeys.map((k) => `<div class="ctx-item"><b>${escHtml(k)}</b><div class="ctx-sub">静默至重置</div></div>`),
+      ...snoozeKeys.map((k) => `<div class="ctx-item"><b>${escHtml(k)}</b><div class="ctx-sub">稍后至 ${fmtTs(prefs.snoozed[k])}</div></div>`)];
+    els.prefsMuted.innerHTML = rows.length ? rows.join('') : '<div class="ctx-dim">无（全部按默认提醒）</div>';
+  }
+  if (els.prefsVersions) { const vs = (d.versions || []).slice(-8).reverse(); els.prefsVersions.innerHTML = '<div class="ctx-h2">版本</div>' + vs.map((v) => `<div class="ctx-item">v${v.version} · ${escHtml(v.action)}${v.key ? ' · ' + escHtml(v.key) : ''}<div class="ctx-sub">${fmtTs(v.at)}</div></div>`).join(''); }
+  if (els.prefsStats) { const s = d.stats || {}; els.prefsStats.innerHTML = '<div class="ctx-h2">统计</div>' + `<div class="ctx-item">静默检查 ${s.checks || 0} · 被静默命中 ${s.suppressedHits || 0} · 反馈次数 ${s.feedback || 0}</div>`; }
+}
+async function loadPrefs() { try { const j = await (await fetch('/api/preferences')).json(); PREFS.data = j; renderPrefs(); } catch (_) { if (els.prefsNote) els.prefsNote.textContent = '读取偏好失败'; } }
+async function postPrefs(path, body) {
+  try { const j = await (await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })).json(); if (els.prefResult) els.prefResult.textContent = j.ok ? ('已提交 → 版本 v' + (j.version != null ? j.version : '?')) : ('失败：' + (j.error || '')); await loadPrefs(); } catch (e) { if (els.prefResult) els.prefResult.textContent = '失败：' + e.message; }
+}
+if (els.btnPrefApply) els.btnPrefApply.onclick = () => { const key = els.prefEventKey && els.prefEventKey.value.trim(); const decision = els.prefDecision ? els.prefDecision.value : 'ignore'; const ttl = els.prefTtl && els.prefTtl.value.trim(); postPrefs('/api/preferences/feedback', { event_key: key, decision: decision, ttl_ms: ttl ? Number(ttl) : undefined }); };
+if (els.btnPrefReset) els.btnPrefReset.onclick = () => postPrefs('/api/preferences/reset', {});
+if (els.btnPrefRollback) els.btnPrefRollback.onclick = () => { const cur = (PREFS.data && PREFS.data.version) || 0; postPrefs('/api/preferences/rollback', { version: Math.max(0, cur - 1) }); };
+loadPrefs();
+setInterval(() => { if (S.page === 'prefs') loadPrefs(); }, 4000);
 
 connect();
 

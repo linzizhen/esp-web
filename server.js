@@ -32,6 +32,8 @@ const { createVisionAsk } = require('./lib/vision-ask.js');
 const { createSourceStatus } = require('./lib/source-status.js');
 /* 第 11 周：交互上下文引擎（原始观测→派生状态→交互决策）。 */
 const { createContextEngine } = require('./lib/context-engine.js');
+/* 第 12 周：用户偏好（显式反馈 → 版本化偏好 → 影响后续提醒）。 */
+const { createPreferences } = require('./lib/preferences.js');
 /* 本机离线识别有两条实现，都不联网、不上传，录音不出这台电脑：
  *   1) Vosk small-cn（首选）：Kaldi 系 DNN 模型，对远场/带噪的板载录音明显更稳
  *      实测同一段录音 Vosk 听出「喂喂喂听得到吗…」，Windows 自带只能扒出碎片。
@@ -2053,6 +2055,10 @@ const sources = createSourceStatus({
 
 /* 第 11 周：上下文引擎。摄像头状态取最近一条视觉记录（遮挡=blocked，不判危险）。 */
 const contextEngine = createContextEngine({ ruleVersion: 'ctx-rules-v1' });
+
+/* 第 12 周：偏好引擎（版本化，可回退；只存显式规则结果，不做在线训练）。 */
+const PREFS_DIR = path.join(DATA_DIR, 'preferences');
+const preferences = createPreferences({ recordsFile: path.join(PREFS_DIR, 'versions.ndjson') });
 function currentCameraStatus() {
   const recs = vision.list();
   const last = recs.length ? recs[recs.length - 1] : null;
@@ -4375,7 +4381,12 @@ async function handleRequest(req, res) {
     // 只有真正的模型/解析错误才算接口失败；cloud_disabled / blocked / low_score 都是如实结果
     const hardFail = rec.outcome === 'model_unavailable' || rec.outcome === 'parse_failed';
     /* 第 9 周：不可用/可疑画面 → 主动询问（同一 inference 去重、冷却内不再问） */
-    const askOut = visionAsk.maybeCreate(rec);
+    /* 第 12 周：若用户已对本原因设静默（「这次不用提醒」），则不再弹询问 */
+    let askOut = visionAsk.maybeCreate(rec);
+    if (askOut.ask && preferences.isSuppressed('vision_ask:' + askOut.ask.reason)) {
+      visionAsk.respond(askOut.ask.ask_id, 'ignore', 'preference');
+      askOut = { ask: null, reason: 'preference_suppressed' };
+    }
     return json(res, hardFail ? 502 : 200, {
       ok: !hardFail,
       record: rec,
@@ -4394,8 +4405,15 @@ async function handleRequest(req, res) {
   }
   if (p === '/api/vision/ask/respond' && req.method === 'POST') {
     const body = await readJsonBody(req);
-    const r = visionAsk.respond(String(body.ask_id || '').trim(), body.decision, body.via);
-    return json(res, r.ok ? 200 : 400, r);
+    const askId = String(body.ask_id || '').trim();
+    const askObj = visionAsk.list().find((a) => a.ask_id === askId) || visionAsk.current();
+    const r = visionAsk.respond(askId, body.decision, body.via);
+    /* 第 12 周：仅当用户显式「这次不用提醒」(remember=true) 才落成偏好；普通 ignore 只作用于本次，保留第 9 周冷却后可再问 */
+    let pref = null;
+    if (r.ok && askObj && body.remember === true && ['confirm', 'correct', 'ignore', 'later'].includes(body.decision)) {
+      pref = preferences.applyFeedback({ eventKey: 'vision_ask:' + askObj.reason, decision: body.decision, ttlMs: body.ttl_ms });
+    }
+    return json(res, r.ok ? 200 : 400, Object.assign({}, r, pref ? { preference: { version: pref.version } } : {}));
   }
   if (p === '/api/vision/ask/voice' && req.method === 'POST') {
     const body = await readJsonBody(req);
@@ -4408,7 +4426,10 @@ async function handleRequest(req, res) {
     else if (/(不用|不要|算了|忽略|取消)/.test(t)) decision = 'ignore';
     if (!decision) return json(res, 200, { ok: true, acted: false, reason: 'no_keyword' });
     const r = visionAsk.respond(cur.ask_id, decision, 'voice');
-    return json(res, 200, Object.assign({ ok: true, acted: true, text }, r));
+    /* 第 12 周：语音里明确说「以后/再也/别再」才落偏好；普通「不用」只本次 */
+    let pref = null;
+    if (r.ok && /(以后|再也|别再)/.test(t)) pref = preferences.applyFeedback({ eventKey: 'vision_ask:' + cur.reason, decision });
+    return json(res, 200, Object.assign({ ok: true, acted: true, text }, r, pref ? { preference: { version: pref.version } } : {}));
   }
 
   if (p === '/api/vision/correct' && req.method === 'POST') {
@@ -4455,6 +4476,25 @@ async function handleRequest(req, res) {
   if (p === '/api/context' && req.method === 'GET') {
     const ctx = contextEngine.buildContext({ sources: sources.list(), camera: currentCameraStatus() });
     return json(res, 200, Object.assign({ ok: true }, ctx));
+  }
+
+  /* ---- 第 12 周：用户偏好（显式反馈 + 版本化 + 回退）---- */
+  if (p === '/api/preferences' && req.method === 'GET') {
+    return json(res, 200, Object.assign({ ok: true }, preferences.getState()));
+  }
+  if (p === '/api/preferences/feedback' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const r = preferences.applyFeedback({ eventKey: body.event_key, decision: body.decision, ttlMs: body.ttl_ms, note: body.note });
+    return json(res, r.ok ? 200 : 400, Object.assign({ ok: r.ok }, r));
+  }
+  if (p === '/api/preferences/rollback' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const r = preferences.rollback(Number(body.version));
+    return json(res, r.ok ? 200 : 400, Object.assign({ ok: r.ok }, r));
+  }
+  if (p === '/api/preferences/reset' && req.method === 'POST') {
+    const r = preferences.reset();
+    return json(res, r.ok ? 200 : 400, Object.assign({ ok: r.ok }, r));
   }
 
   if (p === '/api/cam' && req.method === 'POST') {
