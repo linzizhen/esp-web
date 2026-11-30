@@ -31,6 +31,8 @@ data/snapshots/
 data/vision/
 # 第 10 周多源观测：原始观测含观测/接收时间与位置样本，属运行时数据，不入库。
 data/sources/
+# 第 12 周偏好：版本化偏好与反馈记录（运行时可清除），不入库。
+data/preferences/
 
 # ---- 临时/调试文件 ----
 *.log

@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/style.css?v=21" />
+<link rel="stylesheet" href="/style.css?v=22" />
 <script>
 /* 主题防闪烁：样式生效前先把用户选择写到 <html data-theme>，
    否则深色用户每次刷新都会看到一帧浅色底闪一下。
@@ -86,6 +86,10 @@
     <a href="#context" class="pagetab" data-page="context">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h7" /><circle cx="18" cy="17" r="3" /></svg>
       上下文
+    </a>
+    <a href="#prefs" class="pagetab" data-page="prefs">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+      偏好
     </a>
     <a href="#records" class="pagetab" data-page="records">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
@@ -485,6 +489,39 @@
       </div>
     </section>
 
+    <!-- ==================== 用户偏好 ==================== -->
+    <section class="page" data-page="prefs">
+      <div class="grid">
+        <section class="card" style="grid-column: 1 / -1">
+          <div class="card-head"><h2>用户偏好 · 一次纠错影响后续提醒</h2><span id="prefsTag" class="tag">读取中</span></div>
+          <div id="prefsNote" class="ctrl-note"></div>
+          <div class="ctx-grid">
+            <div class="ctx-col"><h3 class="ctx-h">当前静默（事件 key）</h3><div id="prefsMuted"></div></div>
+            <div class="ctx-col"><h3 class="ctx-h">反馈 / 操作</h3>
+              <div class="pref-form">
+                <input id="prefEventKey" class="pref-input" placeholder="事件 key（如 vision_ask:low_score）" />
+                <select id="prefDecision" class="pref-input">
+                  <option value="ignore">ignore 忽略（这次不用提醒）</option>
+                  <option value="confirm">confirm 确认</option>
+                  <option value="correct">correct 纠正</option>
+                  <option value="later">later 稍后（snooze）</option>
+                </select>
+                <input id="prefTtl" class="pref-input" placeholder="later 的 ttl 毫秒（可选，默认 300000）" />
+                <button id="btnPrefApply" class="btn btn-primary">提交反馈</button>
+              </div>
+              <div class="collect-actions" style="margin-top:10px">
+                <button id="btnPrefReset" class="btn btn-ghost">恢复默认（清空本轮）</button>
+                <button id="btnPrefRollback" class="btn btn-ghost">回退上一版</button>
+              </div>
+              <div id="prefResult" class="ctrl-note"></div>
+            </div>
+            <div class="ctx-col"><h3 class="ctx-h">版本与统计</h3><div id="prefsVersions"></div><div id="prefsStats"></div></div>
+          </div>
+          <p class="hint">显式有限规则：ignore/confirm/correct 静默至重置；later 稍后（到期恢复）；每次变更生成版本，可回退/恢复默认。仅保存显式选择，<b>非在线训练或自动学习</b>。</p>
+        </section>
+      </div>
+    </section>
+
     <!-- ==================== ④ 记录与设备 ==================== -->
     <section class="page" data-page="records">
       <div class="grid">
@@ -809,6 +846,6 @@
 
   <footer class="foot">所有数值均由 ESP32 真实上报；停采保留旧值并提示「未更新」，拔线 / 释放串口立即清空。</footer>
 </div>
-<script src="/app.js?v=56"></script>
+<script src="/app.js?v=57"></script>
 </body>
 </html>
