@@ -25,6 +25,20 @@ npm run clean       # 执行清理
 `data/records*.ndjson`（真实采集记录）、`data/snapshots/`（抓拍图）、`data/voice/`（录音 WAV，可能含人声）、
 `data/sources/`（多源观测）、`data/vision/`、`data/preferences/`，以及 `config.local.json`、固件 `app_config.local.h`（含密钥，均被 gitignore）。
 
+## 旧「旋转 records」精简（可选，默认 dry-run）
+
+`data/records.<时间>.ndjson` 是真实的旋转采集记录（每个约 32MB）。若需瘦身：
+
+```bash
+npm run prune:records -- --days 30        # 预览（默认 dry-run，不删）
+npm run prune:records:apply -- --days 30  # 执行删除
+```
+
+- **默认只预览**；只有显式 `--apply` 才删。
+- 只匹配 `records.<YYYY-MM-DDTHH-MM-SS>.ndjson`，**绝不删活动 `records.ndjson`**、`.bak`、子目录。
+- 按文件名内时间（缺失用 mtime）判断；`--days` < 1 拒绝。
+- `--apply` 会在 `data/prune-manifests/` 写一份清单（已 gitignore）便于追溯。
+
 ## 其它卫生约定
 
 - `node_modules/`、`firmware/managed_components/` 保留（运行/离线构建依赖）。
