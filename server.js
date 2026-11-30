@@ -1227,6 +1227,9 @@ const voice = {
    * 把一次链路的各段耗时串成一条（timings）。 */
   request_id: null,
   timings: null,          // { to_first_feedback_ms, to_task_done_ms }
+  capture_end_ms: null,   // 第 13 周：板端录音结束时刻（板端单调毫秒）
+  sent_ms: null,          // 第 13 周：板端发送时刻（用于估算板端→服务端偏移）
+  boot_id: null,          // 第 13 周：本次上电号
   history: [],            // 最近 VOICE_KEEP 条事件（只是事件流水，不是全量）
 };
 
@@ -1264,6 +1267,9 @@ function publicVoice() {
     updated_at: voice.updated_at,
     request_id: voice.request_id || null,
     timings: voice.timings || null,
+    capture_end_ms: voice.capture_end_ms != null ? voice.capture_end_ms : null,
+    sent_ms: voice.sent_ms != null ? voice.sent_ms : null,
+    boot_id: voice.boot_id || null,
     has_audio: !!(voice.audio_id && fs.existsSync(path.join(VOICE_DIR, voice.audio_id + '.wav'))),
     audio_url: voice.audio_id ? `/api/voice/audio/${voice.audio_id}` : null,
     download_url: voice.audio_id ? `/api/voice/audio/${voice.audio_id}/download` : null,
@@ -2071,6 +2077,26 @@ const targetInfer = createTargetInfer({
   measureMetrics: visionMeasure,
   thresholds: config.visionThresholds || undefined,
 });
+
+/* 第 13 周：真实云端可达性探测（可选；默认关闭，避免每次请求都出网）。 */
+let _cloudProbe = { at: 0, ok: null };
+async function probeCloudReachability() {
+  const enabled = process.env.NETWORK_PROBE_ENABLED === '1' || config.networkProbeEnabled === true;
+  if (!enabled) return undefined;
+  if (Date.now() - _cloudProbe.at < 10000 && _cloudProbe.ok !== null) return _cloudProbe.ok;
+  const url = process.env.NETWORK_PROBE_URL || config.networkProbeUrl || '';
+  let ok = false;
+  if (url) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 1500);
+      await fetch(url, { method: 'GET', signal: ctrl.signal });
+      clearTimeout(t); ok = true;
+    } catch (_) { ok = false; }
+  }
+  _cloudProbe = { at: Date.now(), ok };
+  return ok;
+}
 function currentCameraStatus() {
   const recs = vision.list();
   const last = recs.length ? recs[recs.length - 1] : null;
@@ -3537,6 +3563,21 @@ function handleLine(line, source) {
           onHelpEvent(obj);
           return;
         }
+        /* 第 13 周：实体应答键（非求助键短按）→ 应答当前主动询问 */
+        if (obj.type === 'event' && obj.event === 'answer_ask') {
+          stats.linesValid++;
+          pushRaw(trimmed, true);
+          const cur = visionAsk.current();
+          let acted = false;
+          if (cur) {
+            const dec = obj.decision === 'confirm' ? 'confirm' : 'ignore';
+            visionAsk.respond(cur.ask_id, dec, 'device');
+            acted = true;
+          }
+          broadcast({ type: 'device_answer', acted, decision: obj.decision || null, at: Date.now() });
+          appendVoiceEvent({ ev: 'device_answer', detail: acted ? 'responded' : 'no_pending', at: Date.now() });
+          return;
+        }
         /* 语音上传摘要（第 5 周）：固件录音完成后 printf 的一行 JSON。
          * 必须在此早退 —— 否则 bytes / duration_ms / sample_rate / peak 会被
          * 通用分支当成传感器字段写进 state.fields 并落盘，网页仪表盘会凭空
@@ -3555,6 +3596,10 @@ function handleLine(line, source) {
          * 分块行很长，只在原始日志里记一条摘要，绝不整行塞进环形缓冲。 */
         if (obj.type === 'voice_begin' || obj.type === 'voice_chunk' || obj.type === 'voice_end') {
           stats.linesValid++;
+          /* 第 13 周：记录板端 capture_end_ms / sent_ms / boot_id（补第6周时基） */
+          if (Number.isFinite(obj.capture_end_ms)) voice.capture_end_ms = obj.capture_end_ms;
+          if (Number.isFinite(obj.sent_ms)) voice.sent_ms = obj.sent_ms;
+          if (obj.boot_id) voice.boot_id = String(obj.boot_id);
           pushRaw('[语音串口] ' + obj.type + (obj.type === 'voice_chunk' ? ' #' + obj.seq : ''), true);
           const vr = voiceRx.handle(obj);
           if (vr.status === 'error') {
@@ -4511,12 +4556,16 @@ async function handleRequest(req, res) {
 
   /* ---- 第 13 周：能力目录 / 目标端推理 ---- */
   if (p === '/api/capabilities' && req.method === 'GET') {
-    return json(res, 200, { ok: true, mode: capabilities.isOffline() ? 'offline' : 'online', capabilities: capabilities.list(), groups: capabilities.groups() });
+    const reachable = await probeCloudReachability();
+    const over = reachable === undefined ? {} : { cloudReachable: reachable };
+    return json(res, 200, { ok: true, mode: capabilities.isOffline() ? 'offline' : 'online', probed: reachable !== undefined, cloudReachable: reachable === undefined ? null : reachable, capabilities: capabilities.list(over), groups: capabilities.groups(over) });
   }
   if (p === '/api/capabilities/mode' && req.method === 'POST') {
     const body = await readJsonBody(req);
     capabilities.setOffline(body.offline === true);
-    return json(res, 200, { ok: true, mode: capabilities.isOffline() ? 'offline' : 'online', capabilities: capabilities.list() });
+    const reachable = await probeCloudReachability();
+    const over = reachable === undefined ? {} : { cloudReachable: reachable };
+    return json(res, 200, { ok: true, mode: capabilities.isOffline() ? 'offline' : 'online', capabilities: capabilities.list(over) });
   }
   if (p === '/api/target-infer' && req.method === 'POST') {
     const body = await readJsonBody(req);
@@ -4707,6 +4756,14 @@ async function handleRequest(req, res) {
     const durRaw = req.headers['duration_ms'] != null ? req.headers['duration_ms'] : url.searchParams.get('duration_ms');
     const durNum = durRaw == null || String(durRaw).trim() === '' ? NaN : Number(durRaw);
     const durationMs = Number.isFinite(durNum) && durNum > 0 ? Math.round(durNum) : wav.duration_ms;
+
+    /* 第 13 周：记录板端 capture_end_ms / sent_ms / boot_id（HTTP 头） */
+    const capHdr = req.headers['capture_end_ms'] != null ? req.headers['capture_end_ms'] : url.searchParams.get('capture_end_ms');
+    const sentHdr = req.headers['sent_ms'] != null ? req.headers['sent_ms'] : url.searchParams.get('sent_ms');
+    const bootHdr = req.headers['boot_id'] != null ? req.headers['boot_id'] : url.searchParams.get('boot_id');
+    if (capHdr != null && String(capHdr).trim() !== '' && Number.isFinite(Number(capHdr))) voice.capture_end_ms = Math.round(Number(capHdr));
+    if (sentHdr != null && String(sentHdr).trim() !== '' && Number.isFinite(Number(sentHdr))) voice.sent_ms = Math.round(Number(sentHdr));
+    if (bootHdr) voice.boot_id = String(bootHdr);
 
     /* 落盘 + 电平分析 + 推进链路：与串口回传共用 ingestVoiceWav()，
      * 两条传输通道不可能出现「一边算得对、一边算错了」的分叉。 */

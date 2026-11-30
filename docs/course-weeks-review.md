@@ -193,7 +193,7 @@ imu-monitor/
 | 事件触发 / 反馈优先级 / 询问条件 | ✅ | 触发集 usability∈{blocked,overexposed,blurred} 或 outcome=low_score；横幅 role=alert 且位于摄像头卡之前（最高优先级） |
 | 接入原有任务状态 | ✅ | ask 绑定 inference_id/shot_id；确认→第 7 周 shot；纠正→第 8 周 correct 解除 |
 | 确认 / 忽略 / 冷却 | ✅ | 状态机 pending→confirmed/ignored/timeout；忽略/超时进入冷却（默认 60s） |
-| 语音 / 视觉 / 实体协同 | ✅/⚠ | UI 两按钮 + `/api/vision/ask/voice` 语音口令；实体应答键未新增（缺项，见 week9 文档） |
+| 语音 / 视觉 / 实体协同 | ✅ | UI 两按钮 + `/api/vision/ask/voice` 语音口令；**实体应答键已新增**（非求助键短按，固件 2026-11-30 已烧录；需手动按键复验） |
 | 完整任务测试 + 问题归因 | ✅ | `test/manual/week9-task-run.js` → `docs/week9-task-run-record.json`（model/device/interaction 三类均无问题） |
 | 当堂①：误判能纠正 | ✅ | correct 后 ask_resolved=true、pending 清空 |
 | 当堂②：拒绝后不反复打扰 | ✅ | 忽略后冷却内再推理 → ask_reason=cooldown、无新询问 |
@@ -266,7 +266,7 @@ imu-monitor/
 
 ## 三、测试与文档覆盖
 
-- **测试**：59 个测试文件 1602 项断言全过（含 `vision-infer-test.js` 50、`vision-api-test.js` 30、`vision-ui-contract-test.js` 33、`vision-ask-test.js` 31、`vision-ask-api-test.js` 21、`vision-ask-ui-test.js` 19、`source-status-test.js` 18、`sources-api-test.js` 20、`sources-ui-test.js` 21、`context-engine-test.js` 27、`context-api-test.js` 16、`context-ui-test.js` 19、`preferences-test.js` 20、`preferences-api-test.js` 19、`preferences-ui-test.js` 23、`capabilities-test.js` 11、`target-infer-test.js` 7、`capabilities-api-test.js` 16、`capabilities-ui-test.js` 19、`voice-test.js` 112、`command-ack-test.js` 95、`snapshot-store-test.js` 79、`snapshot-test.js` 74、`voice-hero-contract-test.js` 68、`voice-cancel-test.js` 63、`voice-asr-test.js` 50、`voice-asr-fallback-test.js` 47、`nl-config-test.js` 44、`nl-test.js` 37、`cam-ack-contract-test.js` 36、`voice-vosk-asr-test.js` 30、`voice-longpress-test.js` 26、`help-test.js` 26、`voice-layout-contract-test.js` 25、`voice-mic-preflight-test.js` 24、`firmware-upload-queue-test.js` 24、`handleline-guard-test.js` 23、`voice-serial-upload-test.js` 23、`voice-local-asr-test.js` 23、`voice-link-contract-test.js` 22、`firmware-keepalive-test.js` 20、`help-persist-test.js` 17、`firmware-wifi-skip-test.js` 16、`diag-hygiene-test.js` 13、`firmware-ntp-resync-test.js` 11、`cam-config-contract-test.js` 10、`isolation-contract-test.js` 10、`voice-stale-test.js` 9、`theme-contract-test.js` 6），入口 `npm test`（编排器 `test/run-all.js`）。**所有**测试都自建隔离实例（端口 `8090-8099` + 独立 `DATA_DIR`），`e2e` 也不例外：直接 `node test/e2e-test.js` 默认起隔离实例，只有显式 `E2E_PORT=8080` / `--production` 才连生产。测试纪律见 §5.6（隔离实例防真实设备污染）。需开发板在线的真机测试不进编排器：`voice-hil.js` / `probe-voice-stop.js` / `fps-baseline-test.js`（帧率基线回归，相邻帧间隔中位数 > 250 ms 即失败，只读 `GET /api/state`，无设备时明确「跳过 ≠ 通过」） / `firmware-backoff-test.js`（要求服务端停着） / `vision-live-check.js`（第 8 周：真实板载快照 + 真实 glm-4v-flash 受控验证，需联网 + Key） / `week9-task-run.js`（第 9 周：完整任务时间线原始记录）。
+- **测试**：59 个测试文件 1605 项断言全过（含 `vision-infer-test.js` 50、`vision-api-test.js` 30、`vision-ui-contract-test.js` 33、`vision-ask-test.js` 31、`vision-ask-api-test.js` 21、`vision-ask-ui-test.js` 19、`source-status-test.js` 18、`sources-api-test.js` 20、`sources-ui-test.js` 21、`context-engine-test.js` 27、`context-api-test.js` 16、`context-ui-test.js` 19、`preferences-test.js` 20、`preferences-api-test.js` 19、`preferences-ui-test.js` 23、`capabilities-test.js` 14、`target-infer-test.js` 7、`capabilities-api-test.js` 16、`capabilities-ui-test.js` 19、`voice-test.js` 112、`command-ack-test.js` 95、`snapshot-store-test.js` 79、`snapshot-test.js` 74、`voice-hero-contract-test.js` 68、`voice-cancel-test.js` 63、`voice-asr-test.js` 50、`voice-asr-fallback-test.js` 47、`nl-config-test.js` 44、`nl-test.js` 37、`cam-ack-contract-test.js` 36、`voice-vosk-asr-test.js` 30、`voice-longpress-test.js` 26、`help-test.js` 26、`voice-layout-contract-test.js` 25、`voice-mic-preflight-test.js` 24、`firmware-upload-queue-test.js` 24、`handleline-guard-test.js` 23、`voice-serial-upload-test.js` 23、`voice-local-asr-test.js` 23、`voice-link-contract-test.js` 22、`firmware-keepalive-test.js` 20、`help-persist-test.js` 17、`firmware-wifi-skip-test.js` 16、`diag-hygiene-test.js` 13、`firmware-ntp-resync-test.js` 11、`cam-config-contract-test.js` 10、`isolation-contract-test.js` 10、`voice-stale-test.js` 9、`theme-contract-test.js` 6），入口 `npm test`（编排器 `test/run-all.js`）。**所有**测试都自建隔离实例（端口 `8090-8099` + 独立 `DATA_DIR`），`e2e` 也不例外：直接 `node test/e2e-test.js` 默认起隔离实例，只有显式 `E2E_PORT=8080` / `--production` 才连生产。测试纪律见 §5.6（隔离实例防真实设备污染）。需开发板在线的真机测试不进编排器：`voice-hil.js` / `probe-voice-stop.js` / `fps-baseline-test.js`（帧率基线回归，相邻帧间隔中位数 > 250 ms 即失败，只读 `GET /api/state`，无设备时明确「跳过 ≠ 通过」） / `firmware-backoff-test.js`（要求服务端停着） / `vision-live-check.js`（第 8 周：真实板载快照 + 真实 glm-4v-flash 受控验证，需联网 + Key） / `week9-task-run.js`（第 9 周：完整任务时间线原始记录）。
 - **文档**：`week1-sensing-web.md`、`week2-remote-collect.md`、`week3-button-feedback.md`、`week4-nl-assistant.md`、`week4-test-guide.md`、`week5-voice.md`、`week6-voice.md`、`week7-snapshot.md`、`week7-snapshot-design.md`、`vps-deploy.md`、`project-structure.md`、`git-flow.md`、`code-issues-review.md`、`fps-degradation-forensics.md` + 截图（`docs/assets/`）。
 
 ---
@@ -341,10 +341,10 @@ imu-monitor/
 | 第 3 周 | ✅ 已完成（实物验证 2026-09-30 通过） |
 | 第 4 周 | ✅ 已完成（LLM 真实模型已接入 `glm-4.5-flash`，规则兜底仍保留） |
 | 第 5 周 | ✅ 已完成（真机录音、上传、识别、播报全链跑通；I2S 交错缺陷已修复） |
-| 第 6 周 | ✅ 已完成（澄清 / 取消 / 迟到结果隔离 / 回到空闲全通；线上验收抓出并修掉两个真缺陷） |
+| 第 6 周 | ✅ 已完成（澄清 / 取消 / 迟到结果隔离 / 回到空闲全通；线上验收抓出并修掉两个真缺陷；2026-11-30 补齐板端 capture_end_ms/sent_ms/boot_id 上报并入库） |
 | 第 7 周 | ✅ 已完成（按需采集四态 + 独立记录 + 强制 `shot_id` 取图 + 回放；真机抓出并修掉重启序号归零缺陷） |
 | 第 8 周 | ✅ 已完成（本地可用性 + 真实模型场景分类 + 未校准声明 + 三对应 + 纠错；真机快照真调模型验证） |
-| 第 9 周 | ✅ 已完成（视觉事件触发主动询问：去重 / 冷却 / 确认重拍 / 忽略 / 纠正解除；完整任务原始记录已出） |
+| 第 9 周 | ✅ 已完成（视觉事件触发主动询问：去重 / 冷却 / 确认重拍 / 忽略 / 纠正解除；完整任务原始记录已出；2026-11-30 新增实体应答键并烧录，需手按复验） |
 | 第 10 周 | ✅ 已完成（多源状态：五态/双时间/数据年龄；no_fix 非故障；不补造位置；网络在线≠位置更新） |
 | 第 11 周 | ✅ 已完成（交互上下文：三层、规则版本、已知事实+待确认、冲突；遮挡不判危险、陈旧坐标非当前、推断与观测分开） |
 | 第 12 周 | ✅ 已完成（用户纠错→偏好：五类反馈、静默/稍后、版本化可回退/恢复默认；同事件重放不重复、关闭后不打扰） |
@@ -355,7 +355,7 @@ imu-monitor/
 ### 5.1 仍需用户/后续补齐的一项
 
 1. **「输入结束→首次反馈」的时基**
-   课程要求从「用户说完话那一刻」起算。板端目前不上报 `capture_end_ms`，服务端只能用「录音到站」近似；串口链路 4~6 秒的传输延迟与观测量级相当，因此这一项只能算**部分达成**（已如实写在 `docs/week6-voice.md` 验证 8 与本章第 6 周表格里）。
+   课程要求从「用户说完话那一刻」起算。**2026-11-30 已补齐**：固件上报 `capture_end_ms/sent_ms/boot_id`，服务端记录（实测 capture_end_ms=31477、sent_ms=31490、boot_id=bt-005eee5c）。**字段缺口已闭合**；把统计口径从「录音到站近似」升级为「按 capture_end_ms 聚合」仍需前端接入（列为后续小项）。
 
 > **已闭合（2026-11-27）**：原先列在这里的「板端时间戳全为 null」已修复并烧录验证。
 > 根因有两条，先后被发现：

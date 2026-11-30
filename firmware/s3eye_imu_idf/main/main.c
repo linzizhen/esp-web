@@ -889,6 +889,21 @@ static void send_help_event(const char *event)
     }
 }
 
+/* 第 13 周：实体应答键事件（USB 串口 + WiFi 双通道）。非求助键短按时发一次。 */
+static void send_answer_event(const char *decision)
+{
+    char body[256];
+    int n = snprintf(body, sizeof(body),
+                     "{\"type\":\"event\",\"event\":\"answer_ask\",\"decision\":\"%s\","
+                     "\"device\":\"%s\",\"mac\":\"%s\",\"seq\":%lu,\"src\":\"s3eye\"}",
+                     decision, APP_DEVICE_ID, s_mac, (unsigned long)s_seq);
+    if (n <= 0 || n >= (int)sizeof(body)) return;
+    printf("%s\n", body);                 /* 通道 1：USB 串口 */
+    if (wifi_wait(0)) {                   /* 通道 2：WiFi */
+        http_post("/api/data", body);
+    }
+}
+
 /* 按键事件：本地反馈【立即】执行，之后才尝试上报 —— 断开外网也照样确认 */
 static void on_button_press(int raw)
 {
@@ -1024,8 +1039,10 @@ static void btn_task(void *arg)
                     && !voice_record_is_recording()) {
                     int64_t ms = (esp_timer_get_time() - down_us) / 1000;
                     if (ms < VOICE_LONGPRESS_MS) {
-                        ESP_LOGI(TAG, "按键 K%d 短按 %lldms，不录音（请按住 %dms 以上）",
-                                 pressed_idx, (long long)ms, VOICE_LONGPRESS_MS);
+                        /* 第13周：非求助键「短按」= 实体应答键（应答当前主动询问）。
+                         * 原本短按是空操作，复用它不影响长按录音与求助键。 */
+                        ESP_LOGI(TAG, "按键 K%d 短按 %lldms → 发送实体应答事件", pressed_idx, (long long)ms);
+                        send_answer_event("confirm");
                     }
                 }
                 pressed_idx = -1;

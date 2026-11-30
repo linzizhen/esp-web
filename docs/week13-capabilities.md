@@ -29,6 +29,7 @@
 | 云端 ASR（cloud） | ✅ | ❌ 不可用 → 用本地 Vosk |
 
 - `POST /api/capabilities/mode {offline:true}` 模拟断网：cloud 项标「需联网，已降级」，device/edge 保持可用。
+- **真实可达性探测（2026-11-30 增补）**：`networkProbeEnabled` 开启后，`/api/capabilities` 会实际探测云端端点（`networkProbeUrl`，1.5s 超时，10s 缓存）；不可达时 cloud 项标「当前不可达，已降级」。`config.local.json` 已开启（探测 `open.bigmodel.cn`）。
 - 离线时 `/api/nl` 走**本地规则基础反馈**（`engine:'local_rules'`），不依赖 LLM。
 
 ## 四、目标端推理接入记录（诚实边界）
@@ -58,8 +59,8 @@
 
 ## 八、测试与文件
 
-- 新增测试：`capabilities-test.js`（11）、`target-infer-test.js`（7）、`capabilities-api-test.js`（16）、`capabilities-ui-test.js`（19）。
-- 全套：**59 个测试文件 / 1602 项断言全通过**（实跑）。
+- 新增测试：`capabilities-test.js`（14）、`target-infer-test.js`（7）、`capabilities-api-test.js`（16）、`capabilities-ui-test.js`（19）。
+- 全套：**59 个测试文件 / 1605 项断言全通过**（实跑）。
 - 新增/改动：`lib/capabilities.js`、`lib/target-infer.js`、`lib/local-intents.js`、`server.js`（`/api/capabilities*`、`/api/target-infer`、NL 离线降级）、`public/{app.js,index.html,style.css}`。
 
 ## 九、迁移：个人项目中必须本地可用的交互
@@ -67,7 +68,15 @@
 - 迁移模块：**离线本地基础反馈 + 能力不可用提示**。
 - 示例：个人项目里「温度查询 / 状态查询」必须**本地可用**（不依赖云）；云端 LLM 仅作增强，断开时降级并提示。
 
-## 十、残余（不掩盖）
+## 十、2026-11-30 补验（遗留项处理）
+
+- **真实网络探测已启用**：`config.json` `networkProbeEnabled=true`，`/api/capabilities` 返回 `probed=true / cloudReachable=true / cloudAvail=3`（探测 `open.bigmodel.cn`）。
+- **capture_end_ms 补齐（第 6 周）**：固件上报 `capture_end_ms/sent_ms/boot_id`，服务端 `/api/voice/state` 实测 `capture_end_ms=31477、sent_ms=31490、boot_id=bt-005eee5c`。字段缺口闭合；统计口径升级（前端按该字段聚合）列为后续小项。
+- **实体应答键（第 9 周）**：固件「非求助键短按」发送 `event:answer_ask`，服务端应答当前主动询问；固件已烧录。**需手动按一下非求助键做最终真机复验**（无法远程按键）。
+- 固件构建/烧录：ESP-IDF v5.4.4，`idf.py build` 成功、`idf.py -p COM4 flash` 成功（hash 校验通过）。
+- 测试：**59 个测试文件 / 1605 项断言全绿**。
+
+## 十一、残余（不掩盖）
 
 1. 目标端真实推理需教师提供的运行接口（`TARGET_INFER_URL`）才能验收；当前仅近端边缘验证。
 2. 无 VPS/服务器，联网部署项照旧待补。

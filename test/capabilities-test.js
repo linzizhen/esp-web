@@ -30,6 +30,14 @@ console.log('\n— ② 离线模式：云端不可用，本地可用 —');
   c.setOffline(false);
   ok(c.list().filter((x) => x.runsOn === 'cloud').every((x) => x.available === true), '恢复在线后云端可用');
 }
+console.log('\n— ③ 真实可达性：云端不可达则降级 —');
+{
+  const c = createCapabilities();
+  const list = c.list({ cloudReachable: false });
+  ok(list.filter((x) => x.runsOn === 'cloud').every((x) => x.available === false), '★ 云端不可达 → cloud 不可用');
+  ok(list.filter((x) => x.runsOn === 'edge_host').every((x) => x.available === true), '边缘主机仍可用');
+  ok(/不可达/.test(list.find((x) => x.runsOn === 'cloud').statusNote), '提示「当前不可达」');
+}
 fs.rmSync(path.join(__dirname, '.tmp-none'), { force: true });
 console.log(`\n结果：${pass} 项通过，${fail} 项失败`);
 process.exit(fail ? 1 : 0);

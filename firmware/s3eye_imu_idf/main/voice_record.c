@@ -130,6 +130,10 @@ static volatile bool     s_recording = false;   /* 正在采集 */
 static volatile bool     s_stop_req  = false;   /* 请求结束采集 */
 static volatile bool     s_uploading = false;   /* 正在上传（此时忽略按键） */
 static volatile bool     s_btn_down  = false;
+/* 第 13 周（补第6周时基）：录音结束时刻（板端单调毫秒）+ 本次上电号，随上传一起上报。 */
+static volatile int64_t  s_capture_end_ms = 0;
+static volatile int64_t  s_sent_ms = 0;
+static char              s_boot_id[16] = "bt-00000000";
 
 static volatile voice_led_t s_led = VOICE_LED_NONE;
 static volatile int64_t     s_led_until_us = 0;
@@ -341,6 +345,7 @@ static size_t voice_capture(int *out_peak, int *out_elapsed_ms)
 
     s_recording = false;
     *out_elapsed_ms = (int)((esp_timer_get_time() - t0) / 1000);
+    s_capture_end_ms = esp_timer_get_time() / 1000;   /* 第13周：录音结束时刻 */
 
     if (failed) {
         led_set(VOICE_LED_ERROR, VOICE_LED_ERR_MS);
@@ -432,13 +437,16 @@ static bool voice_upload_serial(size_t pcm_bytes, int peak, int elapsed_ms)
 
     led_set(VOICE_LED_UPLOADING, 0);
     s_uploading = true;
+    s_sent_ms = esp_timer_get_time() / 1000;
     ESP_LOGI(TAG, "↑ 串口回传 WAV：%u 字节（%lums，WiFi 未连接）",
              (unsigned)total, (unsigned long)dur_ms);
 
     printf("{\"type\":\"voice_begin\",\"device\":\"%s\",\"bytes\":%u,\"duration_ms\":%lu,"
-           "\"sample_rate\":%d,\"bits\":%d,\"channels\":%d,\"peak\":%d,\"via\":\"serial\"}\n",
+           "\"sample_rate\":%d,\"bits\":%d,\"channels\":%d,\"peak\":%d,"
+           "\"capture_end_ms\":%lld,\"sent_ms\":%lld,\"boot_id\":\"%s\",\"via\":\"serial\"}\n",
            APP_DEVICE_ID, (unsigned)total, (unsigned long)dur_ms,
-           VOICE_SAMPLE_RATE, VOICE_BITS, VOICE_CHANNELS, peak);
+           VOICE_SAMPLE_RATE, VOICE_BITS, VOICE_CHANNELS, peak,
+           (long long)s_capture_end_ms, (long long)s_sent_ms, s_boot_id);
 
     char b64[(VOICE_SERIAL_CHUNK / 3 + 1) * 4 + 4];
     size_t off = 0;
@@ -454,8 +462,10 @@ static bool voice_upload_serial(size_t pcm_bytes, int peak, int elapsed_ms)
         /* 每块让出 1 ms：USB-Serial/JTAG 的发送缓冲不大，连发太快会被丢字节 */
         vTaskDelay(pdMS_TO_TICKS(1));
     }
-    printf("{\"type\":\"voice_end\",\"device\":\"%s\",\"chunks\":%lu}\n",
-           APP_DEVICE_ID, (unsigned long)seq);
+    printf("{\"type\":\"voice_end\",\"device\":\"%s\",\"chunks\":%lu,"
+           "\"capture_end_ms\":%lld,\"sent_ms\":%lld,\"boot_id\":\"%s\"}\n",
+           APP_DEVICE_ID, (unsigned long)seq,
+           (long long)s_capture_end_ms, (long long)s_sent_ms, s_boot_id);
 
     s_uploading = false;
     led_set(VOICE_LED_OK, VOICE_LED_OK_MS);
@@ -517,6 +527,15 @@ static bool voice_upload(size_t pcm_bytes, int peak, int elapsed_ms)
     esp_http_client_set_header(c, "Content-Type", "audio/wav");
     esp_http_client_set_header(c, "device", APP_DEVICE_ID);
     esp_http_client_set_header(c, "duration_ms", dur_str);
+    s_sent_ms = esp_timer_get_time() / 1000;
+    {
+        char cap_str[24], sent_str[24];
+        snprintf(cap_str, sizeof(cap_str), "%lld", (long long)s_capture_end_ms);
+        snprintf(sent_str, sizeof(sent_str), "%lld", (long long)s_sent_ms);
+        esp_http_client_set_header(c, "capture_end_ms", cap_str);
+        esp_http_client_set_header(c, "sent_ms", sent_str);
+        esp_http_client_set_header(c, "boot_id", s_boot_id);
+    }
 
     led_set(VOICE_LED_UPLOADING, 0);
     s_uploading = true;
@@ -591,10 +610,12 @@ static bool voice_upload(size_t pcm_bytes, int peak, int elapsed_ms)
            "\"source\":\"onboard_mems_mic\",\"bytes\":%u,\"duration_ms\":%lu,"
            "\"sample_rate\":%d,\"bits\":%d,\"channels\":%d,\"riff\":\"RIFF\","
            "\"peak\":%d,\"http\":%d,\"audio_id\":\"%s\",\"error\":\"%s\","
+           "\"capture_end_ms\":%lld,\"sent_ms\":%lld,\"boot_id\":\"%s\","
            "\"elapsed_ms\":%d}\n",
            ok ? "uploaded" : "failed", APP_DEVICE_ID, (unsigned)total,
            (unsigned long)dur_ms, VOICE_SAMPLE_RATE, VOICE_BITS, VOICE_CHANNELS,
            peak, http_status, audio_id, ok ? "" : (err_name[0] ? err_name : "unknown"),
+           (long long)s_capture_end_ms, (long long)s_sent_ms, s_boot_id,
            elapsed_ms);
 
     return ok;
@@ -772,6 +793,9 @@ bool voice_record_stop(void)
 
 void voice_record_init(void)
 {
+    /* 第13周：本次上电号（用于把补传数据对齐到同一次上电的时间线）。 */
+    snprintf(s_boot_id, sizeof(s_boot_id), "bt-%08x",
+             (unsigned)(esp_timer_get_time() & 0xffffffffULL));
     /* 录音缓冲：44 字节头 + 320,000 字节【去交错后】PCM。
      * ★ 额外再留一倍给 I2S 原始交错数据（640,000 字节）：采集时先落在
      *   s_raw，再原地去交错搬回 s_pcm 起址，因此两者不能共用同一块。

@@ -38,6 +38,8 @@
     "network": 8000,
     "position": 60000
   },
+  "networkProbeEnabled": true,
+  "networkProbeUrl": "https://open.bigmodel.cn/api/paas/v4",
   "fieldUnits": {
     "temp_c": "°C",
     "temperature": "°C",
