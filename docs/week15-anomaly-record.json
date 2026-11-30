@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-11-30T05:29:24.519Z",
+  "total": 8,
+  "pass": 8,
+  "fail": 0,
+  "records": [
+    {
+      "case": "同一帧重复到达",
+      "component": "frame-dedup",
+      "reason": "linesDuplicate+1",
+      "pass": true,
+      "detail": "dup 0->1"
+    },
+    {
+      "case": "同一 help 事件重复到达",
+      "component": "help-dedup",
+      "reason": "linesDuplicate+1",
+      "pass": true,
+      "detail": "dup 1->2"
+    },
+    {
+      "case": "help 状态仍为同一 id",
+      "component": "help-dedup",
+      "reason": "help_id 保持 h-dup-1",
+      "pass": true,
+      "detail": "\"h-dup-1\""
+    },
+    {
+      "case": "取消后迟到结果",
+      "component": "cancelled-rid",
+      "reason": "late_result_dropped/cancelled",
+      "pass": true,
+      "detail": "true"
+    },
+    {
+      "case": "服务不可用",
+      "component": "outbox-remote",
+      "reason": "remote_not_configured",
+      "pass": true,
+      "detail": "remote_not_configured"
+    },
+    {
+      "case": "过期控制任务",
+      "component": "outbox-command-ttl",
+      "reason": "expired",
+      "pass": true,
+      "detail": "expired"
+    },
+    {
+      "case": "取消命令不复活",
+      "component": "outbox-cancel",
+      "reason": "cancelled",
+      "pass": true,
+      "detail": "cancelled"
+    },
+    {
+      "case": "乱序迟到观测",
+      "component": "sources-stale",
+      "reason": "motion=stale",
+      "pass": true,
+      "detail": "stale"
+    }
+  ]
+}

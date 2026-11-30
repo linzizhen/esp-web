@@ -50,7 +50,7 @@ NL 功能的测试断言若与 NL 代码分开提交，中间态会红。
 ### 3. 功能完成，合回 develop
 
 ```bash
-npm test                                  # 全量 62 个文件 1654 项断言，必须全绿
+npm test                                  # 全量 63 个文件 1664 项断言，必须全绿
 git checkout develop
 git merge --no-ff feature/llm-多轮对话     # --no-ff 保留分支拓扑，便于回溯
 git push origin develop
@@ -237,7 +237,7 @@ git blame <file>
 - 长期分支：`master`（稳定版）、`develop`（集成）；`feature/*` 短生命周期，用完即删
 - 发布标签（带周次）：`v1.0.0-week5` → `v1.1.0-week6` → `v1.1.1-week6` → `v1.2.0-week7` → `v1.3.0-week8` → `v1.4.0-week9` → **`v1.4.1-week9`**（旧的无周次标签保留为兼容别名）
 - 发布方式：`develop` 以 `--no-ff` 合入 `master` 并打标签，随后把 `master` 合回 `develop`，两者指向同一发布提交
-- 测试：`npm test` → 62 个测试文件、1654 项断言
+- 测试：`npm test` → 63 个测试文件、1664 项断言
 - 只读审计：`npm run audit`
 
 **分支现状说明**：早期（分支模型确立前）`develop` 上积累了大量**直接提交**的存量，已按主题拆成原子提交补记历史；模型确立后，每次发布都走「`develop` → `master`（`--no-ff`）→ 打标签 → 回并 `develop`」。**从此往后的新功能一律走 `feature/*`**：从 `develop` 切出 → 完成后 `--no-ff` 合回 `develop` → 随发布合入 `master`。

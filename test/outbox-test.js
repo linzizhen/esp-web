@@ -83,6 +83,17 @@ console.log('\n— ② 立即发送成功 → acked，backfill=false —');
     ok(r.ok === false && r.error === 'queue_full', '满时新命令被拒', JSON.stringify(r));
   }
 
+  console.log('\n— ⑧ 取消命令不再发送（取消优先级）—');
+  {
+    const { ob } = mk();
+    const r = ob.add({ kind: 'command', payload: { c: 1 } });
+    const c = ob.cancel(r.message.id);
+    ok(c.ok && ob.list()[0].status === 'cancelled', '取消 → cancelled', ob.list()[0].status);
+    let called = 0;
+    await ob.flush(async () => { called++; return { ok: true }; });
+    ok(called === 0, '★ 已取消命令不发送');
+  }
+
   console.log(`\n结果：${pass} 项通过，${fail} 项失败`);
   process.exit(fail ? 1 : 0);
 })();

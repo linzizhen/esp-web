@@ -103,6 +103,7 @@ const SUITES = [
   { name: 'outbox', file: 'outbox-test.js', kind: 'unit' },
   { name: 'sync-ui', file: 'sync-ui-test.js', kind: 'unit' },
   { name: 'sync-api', file: 'sync-api-test.js', kind: 'integration' },
+  { name: 'week15-integration', file: 'week15-integration-test.js', kind: 'integration' },
   { name: 'diag-hygiene', file: 'diag-hygiene-test.js', kind: 'integration' },
   { name: 'command-ack',  file: 'command-ack-test.js', kind: 'integration' },
   { name: 'e2e',          file: 'e2e-test.js',         kind: 'e2e', needsServer: false },
