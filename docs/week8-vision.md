@@ -40,6 +40,14 @@
 
 另：直接拿纯黑图问模型，返回「图片中有一个白色的杯子，score=1」——**复现了幻觉 + 分数恒为 1**，与本地判定「blocked」并列，正是本周要暴露的「高分误判」样例。注意：整条链路里模型分数从不写正确率。
 
+### 真实云端模型已启用（2026-11-30）
+
+- 复用「自然语言模块」的智谱账号（同一把 Key，仅写入被 gitignore 的 `config.local.json`，**不入库**）。在 `config.local.json` 设 `visionEnabled=true` / `visionEndpoint` / `visionApiKey` 后，页面「视觉识别」即可真调 `glm-4v-flash`；`/api/vision/config` 显示 `enabled=true`、`endpoint_host=open.bigmodel.cn`。
+- 实测（当日，受控脚本 `test/manual/vision-cloud-demo.js`）：
+  - 清晰合成图 → `outcome=ok`，label「一个白色方块和一个红色圆形」，场景「无法判断」，score 0.5（未校准）。
+  - 真实板载模糊图（640×480）→ 同一张图两次分别为 `low_score`（score 0.1，「模糊不清」）与 `ok`（score 0.5）——**分数会波动**，正好证明模型分数不可当正确率，只能标「未校准」。
+- 页面提示：「云端模型：已启用（抓拍帧会发给 glm-4v-flash）」；仍在按需点「识别」时才上传，不后台常传。
+
 ## 四、需求逐条落地
 
 | 课程要求 | 实现 | 证据 |

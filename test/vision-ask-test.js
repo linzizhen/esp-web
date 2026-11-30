@@ -143,6 +143,14 @@ console.log('\n— ⑨ 关闭开关 / 非法决策 —');
   ok(nf.ok === false && nf.error === 'not_found', '不存在的 ask → not_found');
 }
 
+console.log('\n— ⑪ 低分触发的询问原因写「把握低」，不出现矛盾文案 —');
+{
+  const { vi } = mk();
+  const r = vi.maybeCreate({ inference_id: 'low1', shot_id: 's1', usability: 'usable', usability_reason: '画面可用', outcome: 'low_score' });
+  ok(r.ask && /把握/.test(r.ask.reason), 'low_score 询问原因含「把握」', r.ask && r.ask.reason);
+  ok(r.ask && !/画面可用/.test(r.ask.reason), '不出现矛盾的「画面可用」');
+}
+
 fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n结果：${pass} 项通过，${fail} 项失败`);
 process.exit(fail ? 1 : 0);

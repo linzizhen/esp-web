@@ -62,6 +62,6 @@
 
 ## 七、测试与文件
 
-- 新增测试：`test/vision-ask-test.js`（状态机 29）、`test/vision-ask-api-test.js`（接口 21，隔离实例）、`test/vision-ask-ui-test.js`（前端契约 19）。
-- 全套：**46 个测试文件 / 1364 项断言全通过**（数字以实跑为准）。
+- 新增测试：`test/vision-ask-test.js`（状态机 31）、`test/vision-ask-api-test.js`（接口 21，隔离实例）、`test/vision-ask-ui-test.js`（前端契约 19）。
+- 全套：**46 个测试文件 / 1366 项断言全通过**（数字以实跑为准）。
 - 新增/改动：`lib/vision-ask.js`、`server.js`（4 个 `/api/vision/ask*` 路由 + 推理后触发 + 纠正解除）、`public/{app.js,index.html,style.css}`（询问横幅 + 语音应答）、`config.json`（visionAsk*）、`test/manual/week9-task-run.js`、`docs/week9-task-run-record.json`。
