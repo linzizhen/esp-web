@@ -51,7 +51,7 @@
 
 ## 六、测试与文件
 
-- 新增测试：`outbox-test.js`（17）、`sync-api-test.js`（12，隔离实例）、`sync-ui-test.js`（18）。
+- 新增测试：`outbox-test.js`（22）、`sync-api-test.js`（12，隔离实例）、`sync-ui-test.js`（18）。
 - 全套：**62 个测试文件 / 1654 项断言全通过**（实跑）。
 - 新增/改动：`lib/outbox.js`、`server.js`（`/api/sync*`、`/api/outbox*`、`/api/remote-mock/ingest`）、`public/{app.js,index.html}`（「同步」页）、`config.json`。
 
