@@ -158,6 +158,7 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
 │   ├── week16-ux-eval.md                       # 第 16 周：体验评估（任务/观察/指标/两轮对照/局限）
 │   ├── week16-observation-template.json        # 第 16 周：真人观察记录模板（空，不补造）
 │   ├── week16-task-round2-record.json          # 第 16 周：第 2 轮系统任务运行记录（system_rehearsal）
+│   ├── repo-cleanup.md                          # 仓库整理/清理规范（npm run clean）
 │   ├── week3-flash-evidence.txt                # 第 3 周烧录留存证据（整理版）
 │   ├── code-issues-review.md                   # 代码问题评审记录（含历次复查与更正）
 │   ├── course-weeks-review.md                  # 课程周次对照检查

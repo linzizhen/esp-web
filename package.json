@@ -7,6 +7,8 @@
     "start": "node server.js",
     "ports": "node -e \"require('serialport').SerialPort.list().then(p=>console.log(p))\"",
     "test": "node test/run-all.js",
+    "clean": "node scripts/clean.js",
+    "clean:dry": "node scripts/clean.js --dry-run",
     "test:unit": "node test/theme-contract-test.js && node test/parse-test.js && node test/feature-test.js",
     "test:integration": "node test/storage-test.js && node test/p0-dedup-test.js && node test/verify-test.js && node test/ws-test.js && node test/help-test.js && node test/acceptance-test.js",
     "test:nl": "node test/nl-test.js && node test/nl-config-test.js",
