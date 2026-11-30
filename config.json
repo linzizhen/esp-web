@@ -33,6 +33,11 @@
   "visionAskEnabled": true,
   "visionAskCooldownMs": 60000,
   "visionAskTimeoutMs": 30000,
+  "sourcesStaleMs": {
+    "motion": 2000,
+    "network": 8000,
+    "position": 60000
+  },
   "fieldUnits": {
     "temp_c": "°C",
     "temperature": "°C",

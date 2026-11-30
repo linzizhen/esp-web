@@ -311,7 +311,7 @@ curl -s http://127.0.0.1:8080/api/state        # transport 仍为 wifi，seq 继
 
 ---
 
-## 7. 自检脚本（46 个测试文件、1366 项断言，全部通过）
+## 7. 自检脚本（49 个测试文件、1425 项断言，全部通过）
 
 > **跑自检前不必拔开发板**：测试实例统一使用 `test/.test-config.json` 隔离配置
 > （`autoDetect:false`）。若让测试实例连上真实板子，板子持续上报会使
@@ -372,6 +372,9 @@ node test/vision-ui-contract-test.js # 33 项  第 8 周：前端契约（未校
 node test/vision-ask-test.js         # 31 项  第 9 周：主动询问状态机（触发/去重/冷却/超时/确认/忽略/纠正解除）
 node test/vision-ask-api-test.js     # 21 项  第 9 周：询问接口（隔离实例、冷却不打扰、语音口令、纠正解除）
 node test/vision-ask-ui-test.js      # 19 项  第 9 周：前端契约（横幅最高优先级、两按钮、语音接线）
+node test/source-status-test.js      # 18 项  第 10 周：多源状态机（五态/双时间/陈旧/no_fix/last_fix）
+node test/sources-api-test.js        # 20 项  第 10 周：多源接口（隔离实例、补传按观测时间、no_fix、注入限制）
+node test/sources-ui-test.js         # 21 项  第 10 周：前端契约（多源页、年龄、对比提示、不造坐标）
 node test/voice-hero-contract-test.js # 68 项  语音页「现在在做什么」决策卡与大字文字卡契约 + 指示灯心跳/四档状态契约
 node test/diag-hygiene-test.js # 13 项  /api/diag 口径：设备日志行单独计数、不再算「无效行」；设备路径不被 WiFi 标签冒充
 ```

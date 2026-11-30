@@ -28,6 +28,8 @@ const { createSnapshotStore, assessFrame } = require('./lib/snapshot-store.js');
 const { createVisionInfer } = require('./lib/vision-infer.js');
 /* 第 9 周：视觉事件触发的主动询问（状态机 + 冷却）。 */
 const { createVisionAsk } = require('./lib/vision-ask.js');
+/* 第 10 周：多源状态（观测 vs 当前状态、双时间、陈旧/无有效解）。 */
+const { createSourceStatus } = require('./lib/source-status.js');
 /* 本机离线识别有两条实现，都不联网、不上传，录音不出这台电脑：
  *   1) Vosk small-cn（首选）：Kaldi 系 DNN 模型，对远场/带噪的板载录音明显更稳
  *      实测同一段录音 Vosk 听出「喂喂喂听得到吗…」，Windows 自带只能扒出碎片。
@@ -2040,6 +2042,13 @@ const visionAsk = createVisionAsk({
   recordsFile: path.join(VISION_DIR, 'asks.ndjson'),
 });
 
+/* 第 10 周：多源状态。motion/network 由真实板端帧更新；position 无硬件→回放注入。 */
+const SOURCE_DIR = path.join(DATA_DIR, 'sources');
+const sources = createSourceStatus({
+  recordsFile: path.join(SOURCE_DIR, 'observations.ndjson'),
+  staleMsBySource: config.sourcesStaleMs || undefined,
+});
+
 /* 密钥脱敏：只回前 3 + 后 4 位，任何接口不得返回完整 key */
 function maskKey(k) {
   if (!k) return null;
@@ -3625,6 +3634,15 @@ function handleLine(line, source) {
   }
   state.lastDataAt = recvTs;
   state.fields = disp;          // disp 已在上方算好并做过空帧守卫
+  /* 第 10 周：用真实板端帧更新 motion / network 两个来源。
+   * observed_at 取板端时间戳（若没有则用接收时刻）——保证「观测时间 ≠ 接收时间」语义一致。 */
+  {
+    const obsAt = (typeof state.boardTs === 'number') ? state.boardTs : recvTs;
+    sources.observe({ source: 'motion', observedAt: obsAt, receivedAt: recvTs, status: 'success',
+      sample: { acc_x_g: disp.acc_x_g, acc_y_g: disp.acc_y_g, acc_z_g: disp.acc_z_g } });
+    sources.observe({ source: 'network', observedAt: obsAt, receivedAt: recvTs, status: 'success',
+      sample: { rssi: disp.rssi, transport } });
+  }
   pushRaw(trimmed, true);
 
   // 远程采集：帧里带 request_id 即本次请求的「新观测」（数据本身照常落盘）
@@ -4386,6 +4404,35 @@ async function handleRequest(req, res) {
     /* 人工纠正「其实可用」→ 解除该推理对应的主动询问，避免再打扰 */
     const resolved = visionAsk.resolveByCorrection(id);
     return json(res, 200, Object.assign({}, r, { ask_resolved: resolved.resolved }));
+  }
+
+  /* ---- 第 10 周：多源状态 ---- */
+  if (p === '/api/sources' && req.method === 'GET') {
+    return json(res, 200, { ok: true, now: Date.now(), sources: sources.list() });
+  }
+  if (p === '/api/sources/observations' && req.method === 'GET') {
+    return json(res, 200, { ok: true, observations: sources.observations(100) });
+  }
+  if (p === '/api/sources/observe' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const src = String(body.source || '');
+    if (src !== 'position') {
+      return json(res, 400, { ok: false, error: 'injection_not_allowed', message: '仅 position 允许回放注入；motion/network 由真实板端帧更新' });
+    }
+    const status = body.status;
+    if (!['success', 'no_fix', 'failed'].includes(status)) return json(res, 400, { ok: false, error: 'bad_status' });
+    const observedAt = Number(body.observed_at);
+    if (!Number.isFinite(observedAt)) return json(res, 400, { ok: false, error: 'observed_at_required' });
+    let sample = null;
+    if (status === 'success') {
+      const lat = Number(body.lat), lon = Number(body.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return json(res, 400, { ok: false, error: 'latlon_required', message: '成功位置必须给 lat/lon；无证据不得补造' });
+      }
+      sample = { lat, lon, label: body.label ? String(body.label).slice(0, 80) : null };
+    }
+    const r = sources.observe({ source: 'position', observedAt, receivedAt: Date.now(), status, sample, replay: true });
+    return json(res, 200, { ok: true, record: r.record, state: sources.get('position') });
   }
 
   if (p === '/api/cam' && req.method === 'POST') {
