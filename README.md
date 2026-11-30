@@ -147,6 +147,8 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
 │   ├── week10-sources.md                       # 第 10 周：多源状态完成记录（观测 vs 当前、年龄、no_fix、不造位置）
 │   ├── week11-context-design.md                # 第 11 周：交互上下文设计规格（先设计后实现）
 │   ├── week11-context.md                       # 第 11 周：交互上下文完成记录（三层、已知/待确认、冲突、当堂验证）
+│   ├── week12-preferences-design.md            # 第 12 周：用户偏好设计规格（先设计后实现）
+│   ├── week12-preferences.md                   # 第 12 周：偏好完成记录（五类反馈、版本回退、前后对照）
 │   ├── week3-flash-evidence.txt                # 第 3 周烧录留存证据（整理版）
 │   ├── code-issues-review.md                   # 代码问题评审记录（含历次复查与更正）
 │   ├── course-weeks-review.md                  # 课程周次对照检查
@@ -241,6 +243,9 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
     ├── context-engine-test.js                  # 第 11 周：交互上下文引擎（三层/规则/冲突/无危险）
     ├── context-api-test.js                     # 第 11 周：/api/context（隔离实例、陈旧非当前、冲突）
     ├── context-ui-test.js                      # 第 11 周：前端契约（三层、观测/推断、规则版本）
+    ├── preferences-test.js                     # 第 12 周：偏好引擎（五类反馈/静默/版本回退/重置）
+    ├── preferences-api-test.js                 # 第 12 周：/api/preferences*（隔离实例、回退、恢复默认）
+    ├── preferences-ui-test.js                  # 第 12 周：前端契约（偏好页、版本、统计、非自动学习）
     ├── command-ack-test.js                     # 第 5 周：命令 ack 五态区分
     ├── diag-hygiene-test.js                    # 诊断口径：日志行不计入无效行、设备路径不被 WiFi 冒充
     ├── firmware-wifi-skip-test.js              # 固件：WiFi 未连不刷屏、upload_skip、断线指数退避
@@ -846,7 +851,7 @@ node test/command-ack-test.js     # 95 项：命令 ack 通道（accepted/busy/t
 
 ### 跑测试
 
-全套 **52 个测试文件、1487 项断言**，一条命令：
+全套 **55 个测试文件、1549 项断言**，一条命令：
 
 ```bash
 npm test
