@@ -836,7 +836,7 @@ node test/command-ack-test.js     # 95 项：命令 ack 通道（accepted/busy/t
 
 ### 跑测试
 
-全套 **46 个测试文件、1364 项断言**，一条命令：
+全套 **46 个测试文件、1366 项断言**，一条命令：
 
 ```bash
 npm test
@@ -872,6 +872,7 @@ node test/manual/fps-baseline-test.js    # 帧率基线回归：相邻帧间隔�
 node test/manual/records-pollution-check.js before|after   # 真实 data/records.ndjson 污染取证
 node test/manual/vision-live-check.js    # 第 8 周：真实板载快照 + 真实 glm-4v-flash 受控验证（需联网 + Key + .asr-venv）
 node test/manual/week9-task-run.js       # 第 9 周：完整任务时间线（采集→不可用→主动询问→忽略→冷却→确认）
+node test/manual/vision-cloud-demo.js    # 第 8 周：对给定图片真调 glm-4v-flash，打印 ok/low_score 对照（需 Key）
 ```
 
 `fps-baseline-test.js` 默认打 8080 上的运行实例（要观察真实串口上的板子，自建隔离实例拿不到串口，只会永远 skip），
