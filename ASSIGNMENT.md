@@ -311,7 +311,7 @@ curl -s http://127.0.0.1:8080/api/state        # transport 仍为 wifi，seq 继
 
 ---
 
-## 7. 自检脚本（55 个测试文件、1549 项断言，全部通过）
+## 7. 自检脚本（59 个测试文件、1602 项断言，全部通过）
 
 > **跑自检前不必拔开发板**：测试实例统一使用 `test/.test-config.json` 隔离配置
 > （`autoDetect:false`）。若让测试实例连上真实板子，板子持续上报会使
@@ -381,6 +381,10 @@ node test/context-ui-test.js         # 19 项  第 11 周：前端契约（三�
 node test/preferences-test.js        # 20 项  第 12 周：偏好引擎（五类反馈/静默/版本回退/重置）
 node test/preferences-api-test.js    # 19 项  第 12 周：/api/preferences*（隔离实例、回退、恢复默认）
 node test/preferences-ui-test.js     # 23 项  第 12 周：前端契约（偏好页、版本、统计、非自动学习）
+node test/capabilities-test.js       # 11 项  第 13 周：能力目录（device/edge/cloud、离线降级）
+node test/target-infer-test.js       # 7 项   第 13 周：目标端推理适配器（target_device/edge_host、待补）
+node test/capabilities-api-test.js   # 16 项  第 13 周：/api/capabilities* + 离线 NL 降级 + target-infer
+node test/capabilities-ui-test.js    # 19 项  第 13 周：前端契约（能力页、断网开关、待补提示）
 node test/voice-hero-contract-test.js # 68 项  语音页「现在在做什么」决策卡与大字文字卡契约 + 指示灯心跳/四档状态契约
 node test/diag-hygiene-test.js # 13 项  /api/diag 口径：设备日志行单独计数、不再算「无效行」；设备路径不被 WiFi 标签冒充
 ```
