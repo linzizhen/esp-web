@@ -311,7 +311,7 @@ curl -s http://127.0.0.1:8080/api/state        # transport 仍为 wifi，seq 继
 
 ---
 
-## 7. 自检脚本（59 个测试文件、1605 项断言，全部通过）
+## 7. 自检脚本（59 个测试文件、1607 项断言，全部通过）
 
 > **跑自检前不必拔开发板**：测试实例统一使用 `test/.test-config.json` 隔离配置
 > （`autoDetect:false`）。若让测试实例连上真实板子，板子持续上报会使
@@ -364,7 +364,7 @@ node test/voice-local-asr-test.js # 23 项  本机离线识别（Windows System.
 node test/voice-vosk-asr-test.js # 30 项  本机离线识别（Vosk 中文模型）：真识别合成语音、静音不瞎猜、引擎优先序契约
 node test/voice-asr-fallback-test.js # 47 项  云端转写失败自动回退本机（429 实测：回退出文字、两边都没文字时如实报错、开关可关闭）
 node test/voice-cancel-test.js       # 63 项  第 6 周：取消（迟到结果丢弃、新任务不被旧结果覆盖）、澄清上下文、时序采集
-node test/snapshot-store-test.js     # 79 项  第 7 周：采集记录仓库（四态机、单飞、旧帧拒绝、保留最近 5 张、回读）
+node test/snapshot-store-test.js     # 81 项  第 7 周：采集记录仓库（四态机、单飞、旧帧拒绝、保留最近 5 张、回读）
 node test/snapshot-test.js           # 74 项  第 7 周：按需采集接口与页面契约（本次成功/失败/遮挡、必须带 shot_id 取图）
 node test/vision-infer-test.js       # 50 项  第 8 周：视觉推理核心（本地可用性四态、场景收敛、越界裁剪、outcome 分支、纠正、三对应）
 node test/vision-api-test.js         # 30 项  第 8 周：视觉接口（隔离实例、cloud_disabled 隐私闸门、缺 id/404/409、纠正、落盘）
@@ -1089,7 +1089,7 @@ const VOICE_IN_FLIGHT = new Set(['recorded','transcribed','task_running']);
 | ② | 采集失败保持明确状态 | `blocked / failed` 清空画面，不显示旧图 |
 
 - 真机实测（2026-11-25）：`shot-20261125-095747-679-0000` `captured` 4041B `board_seq=2 boot_seq=842545`；不带 `shot_id` 取图返回 `400 shot_id_required`
-- 测试：`test/snapshot-store-test.js`（79 项）+ `test/snapshot-test.js`（74 项）
+- 测试：`test/snapshot-store-test.js`（81 项）+ `test/snapshot-test.js`（74 项）
 - 交付物：按需环境快照 + 带采集时间的输入样例 + 采集权限与失败记录
 - 文档：[`docs/week7-snapshot.md`](docs/week7-snapshot.md)（355 行，含采集权限与失败记录表、回放章节）、[`docs/week7-snapshot-design.md`](docs/week7-snapshot-design.md)（94 行）
 

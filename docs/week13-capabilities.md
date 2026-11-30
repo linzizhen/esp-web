@@ -60,7 +60,7 @@
 ## 八、测试与文件
 
 - 新增测试：`capabilities-test.js`（14）、`target-infer-test.js`（7）、`capabilities-api-test.js`（16）、`capabilities-ui-test.js`（19）。
-- 全套：**59 个测试文件 / 1605 项断言全通过**（实跑）。
+- 全套：**59 个测试文件 / 1607 项断言全通过**（实跑）。
 - 新增/改动：`lib/capabilities.js`、`lib/target-infer.js`、`lib/local-intents.js`、`server.js`（`/api/capabilities*`、`/api/target-infer`、NL 离线降级）、`public/{app.js,index.html,style.css}`。
 
 ## 九、迁移：个人项目中必须本地可用的交互
@@ -74,7 +74,7 @@
 - **capture_end_ms 补齐（第 6 周）**：固件上报 `capture_end_ms/sent_ms/boot_id`，服务端 `/api/voice/state` 实测 `capture_end_ms=31477、sent_ms=31490、boot_id=bt-005eee5c`。字段缺口闭合；统计口径升级（前端按该字段聚合）列为后续小项。
 - **实体应答键（第 9 周）**：固件「非求助键短按」发送 `event:answer_ask`，服务端应答当前主动询问；固件已烧录，**真机复验通过**（`device_answer detail=responded`，ask `state=confirmed via=device`）。
 - 固件构建/烧录：ESP-IDF v5.4.4，`idf.py build` 成功、`idf.py -p COM4 flash` 成功（hash 校验通过）。
-- 测试：**59 个测试文件 / 1605 项断言全绿**。
+- 测试：**59 个测试文件 / 1607 项断言全绿**。
 
 ## 十一、残余（不掩盖）
 
