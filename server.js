@@ -30,6 +30,8 @@ const { createVisionInfer } = require('./lib/vision-infer.js');
 const { createVisionAsk } = require('./lib/vision-ask.js');
 /* 第 10 周：多源状态（观测 vs 当前状态、双时间、陈旧/无有效解）。 */
 const { createSourceStatus } = require('./lib/source-status.js');
+/* 第 11 周：交互上下文引擎（原始观测→派生状态→交互决策）。 */
+const { createContextEngine } = require('./lib/context-engine.js');
 /* 本机离线识别有两条实现，都不联网、不上传，录音不出这台电脑：
  *   1) Vosk small-cn（首选）：Kaldi 系 DNN 模型，对远场/带噪的板载录音明显更稳
  *      实测同一段录音 Vosk 听出「喂喂喂听得到吗…」，Windows 自带只能扒出碎片。
@@ -2048,6 +2050,20 @@ const sources = createSourceStatus({
   recordsFile: path.join(SOURCE_DIR, 'observations.ndjson'),
   staleMsBySource: config.sourcesStaleMs || undefined,
 });
+
+/* 第 11 周：上下文引擎。摄像头状态取最近一条视觉记录（遮挡=blocked，不判危险）。 */
+const contextEngine = createContextEngine({ ruleVersion: 'ctx-rules-v1' });
+function currentCameraStatus() {
+  const recs = vision.list();
+  const last = recs.length ? recs[recs.length - 1] : null;
+  if (last && last.usability) {
+    return ['blocked', 'overexposed', 'blurred'].includes(last.usability) ? 'blocked' : 'ok';
+  }
+  const sh = recentShot();
+  if (sh && sh.state === 'blocked') return 'blocked';
+  if (sh && sh.state === 'captured') return 'ok';
+  return 'unknown';
+}
 
 /* 密钥脱敏：只回前 3 + 后 4 位，任何接口不得返回完整 key */
 function maskKey(k) {
@@ -4433,6 +4449,12 @@ async function handleRequest(req, res) {
     }
     const r = sources.observe({ source: 'position', observedAt, receivedAt: Date.now(), status, sample, replay: true });
     return json(res, 200, { ok: true, record: r.record, state: sources.get('position') });
+  }
+
+  /* ---- 第 11 周：交互上下文 ---- */
+  if (p === '/api/context' && req.method === 'GET') {
+    const ctx = contextEngine.buildContext({ sources: sources.list(), camera: currentCameraStatus() });
+    return json(res, 200, Object.assign({ ok: true }, ctx));
   }
 
   if (p === '/api/cam' && req.method === 'POST') {

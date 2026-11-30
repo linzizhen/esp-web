@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/style.css?v=20" />
+<link rel="stylesheet" href="/style.css?v=21" />
 <script>
 /* 主题防闪烁：样式生效前先把用户选择写到 <html data-theme>，
    否则深色用户每次刷新都会看到一帧浅色底闪一下。
@@ -82,6 +82,10 @@
     <a href="#sources" class="pagetab" data-page="sources">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5-9-5z" /><path d="M3 13l9 5 9-5" /></svg>
       多源
+    </a>
+    <a href="#context" class="pagetab" data-page="context">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16M4 12h10M4 19h7" /><circle cx="18" cy="17" r="3" /></svg>
+      上下文
     </a>
     <a href="#records" class="pagetab" data-page="records">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
@@ -459,6 +463,28 @@
       </div>
     </section>
 
+    <!-- ==================== 交互上下文 ==================== -->
+    <section class="page" data-page="context">
+      <div class="grid">
+        <section class="card" style="grid-column: 1 / -1">
+          <div class="card-head">
+            <h2>交互上下文 · 原始观测 → 派生状态 → 交互决策</h2>
+            <span id="ctxTag" class="tag">读取中</span>
+          </div>
+          <div id="ctxNote" class="ctrl-note"></div>
+          <div class="ctx-grid">
+            <div class="ctx-col"><h3 class="ctx-h">① 原始观测</h3><div id="ctxObs"></div></div>
+            <div class="ctx-col"><h3 class="ctx-h">② 派生状态</h3><div id="ctxDerived"></div></div>
+            <div class="ctx-col"><h3 class="ctx-h">③ 交互决策</h3><div id="ctxKnown"></div><div id="ctxPending"></div><div id="ctxConflicts"></div></div>
+          </div>
+          <p class="hint">
+            三层：原始观测（带观测/接收时间）→ 派生状态（有限规则 + 时间窗，标 derived）→ 交互决策（已知事实 + 待确认）。
+            <b>规则版本 <span id="ctxRule">—</span></b>。陈旧坐标只作「上次有效位置·非当前」；遮挡只表述画面不可用，<b>不判危险</b>；模型推断与观测分开标注。
+          </p>
+        </section>
+      </div>
+    </section>
+
     <!-- ==================== ④ 记录与设备 ==================== -->
     <section class="page" data-page="records">
       <div class="grid">
@@ -783,6 +809,6 @@
 
   <footer class="foot">所有数值均由 ESP32 真实上报；停采保留旧值并提示「未更新」，拔线 / 释放串口立即清空。</footer>
 </div>
-<script src="/app.js?v=55"></script>
+<script src="/app.js?v=56"></script>
 </body>
 </html>
