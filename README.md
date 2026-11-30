@@ -145,6 +145,8 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
 │   ├── week9-task-run-record.json              # 第 9 周：完整任务测试原始记录（时间线 + 问题归因）
 │   ├── week10-sources-design.md                # 第 10 周：多源状态设计规格（先设计后实现）
 │   ├── week10-sources.md                       # 第 10 周：多源状态完成记录（观测 vs 当前、年龄、no_fix、不造位置）
+│   ├── week11-context-design.md                # 第 11 周：交互上下文设计规格（先设计后实现）
+│   ├── week11-context.md                       # 第 11 周：交互上下文完成记录（三层、已知/待确认、冲突、当堂验证）
 │   ├── week3-flash-evidence.txt                # 第 3 周烧录留存证据（整理版）
 │   ├── code-issues-review.md                   # 代码问题评审记录（含历次复查与更正）
 │   ├── course-weeks-review.md                  # 课程周次对照检查
@@ -236,6 +238,9 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
     ├── source-status-test.js                   # 第 10 周：多源状态机（五态/双时间/陈旧/no_fix/last_fix）
     ├── sources-api-test.js                     # 第 10 周：多源接口（隔离实例、补传按观测时间、no_fix、注入限制）
     ├── sources-ui-test.js                      # 第 10 周：前端契约（多源页、年龄、对比提示、不造坐标）
+    ├── context-engine-test.js                  # 第 11 周：交互上下文引擎（三层/规则/冲突/无危险）
+    ├── context-api-test.js                     # 第 11 周：/api/context（隔离实例、陈旧非当前、冲突）
+    ├── context-ui-test.js                      # 第 11 周：前端契约（三层、观测/推断、规则版本）
     ├── command-ack-test.js                     # 第 5 周：命令 ack 五态区分
     ├── diag-hygiene-test.js                    # 诊断口径：日志行不计入无效行、设备路径不被 WiFi 冒充
     ├── firmware-wifi-skip-test.js              # 固件：WiFi 未连不刷屏、upload_skip、断线指数退避
@@ -841,7 +846,7 @@ node test/command-ack-test.js     # 95 项：命令 ack 通道（accepted/busy/t
 
 ### 跑测试
 
-全套 **49 个测试文件、1425 项断言**，一条命令：
+全套 **52 个测试文件、1487 项断言**，一条命令：
 
 ```bash
 npm test

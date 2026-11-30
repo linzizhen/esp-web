@@ -65,6 +65,9 @@ const els = {
   // 第 10 周：多源状态
   sourcesTag: $('sourcesTag'), sourcesNote: $('sourcesNote'), sourcesGrid: $('sourcesGrid'),
   btnSrcFreshFix: $('btnSrcFreshFix'), btnSrcNoFix: $('btnSrcNoFix'), btnSrcOldFix: $('btnSrcOldFix'), srcReplayNote: $('srcReplayNote'),
+  // 第 11 周：交互上下文
+  ctxTag: $('ctxTag'), ctxNote: $('ctxNote'), ctxObs: $('ctxObs'), ctxDerived: $('ctxDerived'),
+  ctxKnown: $('ctxKnown'), ctxPending: $('ctxPending'), ctxConflicts: $('ctxConflicts'), ctxRule: $('ctxRule'),
   helpChannel: $('helpChannel'), helpId: $('helpId'), helpSteps: $('helpSteps'),
   helpNote: $('helpNote'), helpEvidence: $('helpEvidence'),
   helpHistory: $('helpHistory'), helpHistoryCount: $('helpHistoryCount'),
@@ -3307,7 +3310,7 @@ if (els.btnVoiceUseText) {
 
 // ---------------------------------------------------------------- 分页路由
 // 单页应用 + hash 路由：地址栏 #live / #collect / #records，刷新不丢页面。
-const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'records', 'ask', 'voice'];
+const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'records', 'ask', 'voice'];
 function showPage(name) {
   if (!PAGES.includes(name)) name = 'live';
   S.page = name;
@@ -3326,6 +3329,7 @@ function showPage(name) {
   invalidateCanvasRects();   // 页面切换会改变画布可见尺寸，缓存的 rect 需重测
   if (name === 'cam') loadCam();   // 进入摄像头页立即刷新一次状态
   if (name === 'sources') loadSources();   // 进入多源页立即刷新
+  if (name === 'context') loadContext();   // 进入上下文页立即刷新
   if (name === 'ask') loadNlCap(); // 进入自然语言页刷新能力说明（引擎/白名单）
   if (name === 'voice') voicePoll();   // 进入语音页立即同步一次全链状态
 }
@@ -3829,6 +3833,38 @@ if (els.btnSrcFreshFix) els.btnSrcFreshFix.onclick = () => injectSource({ source
 if (els.btnSrcNoFix) els.btnSrcNoFix.onclick = () => injectSource({ source: 'position', status: 'no_fix', observed_at: Date.now() }, 'no_fix（回放·无有效解，不是设备故障）');
 if (els.btnSrcOldFix) els.btnSrcOldFix.onclick = () => injectSource({ source: 'position', status: 'success', observed_at: Date.now() - 120000, lat: 31.2304, lon: 121.4737, label: '2 分钟前的旧位置' }, '旧位置（2 分钟前·回放）');
 setInterval(() => { if (S.page === 'sources') loadSources(); }, 2000);
+
+/* ================= 第 11 周：交互上下文 ================= */
+const CTX = { data: null };
+const CTX_DERIVED_TEXT = {
+  motion: { moving: '移动', still: '静止', unknown: '未知' },
+  position: { current: '当前位置', stale: '陈旧', no_fix: '无有效解', missing: '缺失' },
+  network: { online: '在线', unknown: '未知' },
+  camera: { ok: '可用', blocked: '遮挡/不可用', unknown: '未知' },
+};
+function ctxBadge(kind, val) {
+  const txt = (CTX_DERIVED_TEXT[kind] || {})[val] || val;
+  const good = (val === 'moving' || val === 'online' || val === 'current' || val === 'ok');
+  const cls = good ? 'tag tag-ok' : 'tag tag-warn';
+  return `<span class="${cls}">${escHtml(txt)}</span>`;
+}
+function fmtTs(ts) { return ts ? new Date(ts).toLocaleString('zh-CN', { hour12: false }) : '—'; }
+function renderContext() {
+  const d = CTX.data; if (!els.ctxObs || !d) return;
+  const der = d.derived || {};
+  const conflicts = d.conflicts || [], pending = d.pending || [];
+  if (els.ctxTag) { els.ctxTag.textContent = conflicts.length ? '有冲突' : (pending.length ? '待确认' : '正常'); els.ctxTag.className = 'tag ' + (conflicts.length ? 'tag-err' : pending.length ? 'tag-warn' : 'tag-ok'); }
+  if (els.ctxNote) els.ctxNote.textContent = `派生：运动=${(CTX_DERIVED_TEXT.motion[der.motion] || der.motion)}，位置=${(CTX_DERIVED_TEXT.position[der.position] || der.position)}，网络=${(CTX_DERIVED_TEXT.network[der.network] || der.network)}，画面=${(CTX_DERIVED_TEXT.camera[der.camera] || der.camera)} · 生成于 ${fmtTs(d.generated_at)}`;
+  if (els.ctxRule) els.ctxRule.textContent = d.rule_version || '—';
+  if (els.ctxObs) els.ctxObs.innerHTML = (d.observations || []).map((o) => `<div class="ctx-item"><b>${escHtml(o.source)}</b> <span class="ctx-dim">${escHtml(o.status)}</span><div class="ctx-sub">观测 ${fmtTs(o.observed_at)} · 接收 ${fmtTs(o.received_at)} · 年龄 ${o.age_ms != null ? Math.round(o.age_ms) + ' ms' : '—'}</div></div>`).join('');
+  if (els.ctxDerived) els.ctxDerived.innerHTML = ['motion', 'position', 'network', 'camera'].map((k) => `<div class="ctx-item"><span class="ctx-k">${k}</span> ${ctxBadge(k, der[k])}</div>`).join('');
+  if (els.ctxKnown) els.ctxKnown.innerHTML = '<div class="ctx-h2">已知事实</div>' + (d.known_facts || []).map((f) => `<div class="ctx-item"><span class="tag ${f.kind === 'derived' ? 'tag-warn' : 'tag'}">${f.kind === 'derived' ? '推断' : '观测'}</span> ${escHtml(f.text)}<div class="ctx-sub">来源 ${escHtml(f.source || '—')} · 更新 ${f.observed_at ? fmtTs(f.observed_at) : '—'} · 规则 ${escHtml(f.rule_version || '—')}</div></div>`).join('');
+  if (els.ctxPending) els.ctxPending.innerHTML = '<div class="ctx-h2">待确认</div>' + (pending.length ? pending.map((p) => `<div class="ctx-item ctx-pending">？ ${escHtml(p.question)}<div class="ctx-sub">原因：${escHtml(p.reason || '')}</div></div>`).join('') : '<div class="ctx-dim">无（所有来源新鲜且无冲突）</div>');
+  if (els.ctxConflicts) els.ctxConflicts.innerHTML = conflicts.length ? '<div class="ctx-h2">冲突</div>' + conflicts.map((c) => `<div class="ctx-item ctx-conflict">⚠ ${escHtml(c.detail || c.type)}</div>`).join('') : '';
+}
+async function loadContext() { try { const j = await (await fetch('/api/context')).json(); CTX.data = j; renderContext(); } catch (_) { if (els.ctxNote) els.ctxNote.textContent = '读取上下文失败'; } }
+loadContext();
+setInterval(() => { if (S.page === 'context') loadContext(); }, 3000);
 
 connect();
 
