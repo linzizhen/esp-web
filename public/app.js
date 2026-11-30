@@ -59,6 +59,9 @@ const els = {
   visScene: $('visScene'), visLabel: $('visLabel'), visScore: $('visScore'), visPriv: $('visPriv'),
   visHumanLabel: $('visHumanLabel'), btnVisionInfer: $('btnVisionInfer'),
   btnVisionRecapture: $('btnVisionRecapture'), btnVisionCorrect: $('btnVisionCorrect'), visList: $('visList'), visCount: $('visCount'),
+  // 第 9 周：主动询问
+  askBanner: $('askBanner'), askTitle: $('askTitle'), askReason: $('askReason'), askNote: $('askNote'),
+  btnAskConfirm: $('btnAskConfirm'), btnAskIgnore: $('btnAskIgnore'),
   helpChannel: $('helpChannel'), helpId: $('helpId'), helpSteps: $('helpSteps'),
   helpNote: $('helpNote'), helpEvidence: $('helpEvidence'),
   helpHistory: $('helpHistory'), helpHistoryCount: $('helpHistoryCount'),
@@ -1552,7 +1555,7 @@ setInterval(() => { if (S.page === 'cam') loadCam(); }, 3000);
 /* ---------------- 第 8 周：视觉识别反馈 ----------------
  * 保底层（可用性/遮挡）由本地指标判定；拓展层（场景分类）来自真实模型。
  * 分数一律「未校准」，页面绝不写正确率，也不把场景换算成坐标/安全结论。 */
-const VIS = { config: null, records: [], last: null };
+const VIS = { config: null, records: [], last: null, ask: null, cooldown: null };
 
 const VIS_OUTCOME_TEXT = {
   ok: '已识别',
@@ -1654,6 +1657,7 @@ if (els.btnVisionInfer) els.btnVisionInfer.onclick = async () => {
       body: JSON.stringify({ shot_id: shotId, trigger: CAM.replay ? 'replay' : 'ui' }),
     })).json();
     if (d.record) renderVisionRecord(d.record);
+    if (d.ask) { VIS.ask = d.ask; renderVisionAsk(); }
     await loadVisionRecords();
   } catch (e) {
     if (els.visState) els.visState.textContent = '识别请求失败：' + e.message;
@@ -1679,6 +1683,65 @@ if (els.btnVisionCorrect) els.btnVisionCorrect.onclick = async () => {
 loadVisionConfig();
 loadVisionRecords();
 setInterval(() => { if (S.page === 'cam') loadVisionRecords(); }, 6000);
+
+/* ---- 第 9 周：主动询问（画面不可用 → 是否重拍） ---- */
+async function loadVisionAsk() {
+  try {
+    const j = await (await fetch('/api/vision/ask')).json();
+    VIS.ask = j.ask || null;
+    VIS.cooldown = j.cooldown || null;
+    renderVisionAsk();
+  } catch (_) { /* 忽略 */ }
+}
+
+function renderVisionAsk() {
+  if (!els.askBanner) return;
+  const a = VIS.ask;
+  if (!a) { els.askBanner.classList.add('hidden'); return; }
+  els.askBanner.classList.remove('hidden');
+  if (els.askTitle) els.askTitle.textContent = '画面可能不可用，是否重拍？';
+  if (els.askReason) {
+    const when = a.created_at ? fmtTime(a.created_at) : '';
+    els.askReason.textContent = `原因：${a.reason || '画面不可用'}${when ? '（' + when + ' 的采集）' : ''}`;
+  }
+  if (els.askNote) {
+    const sec = Math.round(((VIS.config && VIS.config.ask_cooldown_ms) || 60000) / 1000);
+    els.askNote.textContent = `「重拍」会再抓一张；「不用」后 ${sec} 秒内不再打扰。此询问只在本机弹出，不上传任何数据。`;
+  }
+}
+
+async function respondVisionAsk(decision, via) {
+  if (!VIS.ask) return;
+  const askId = VIS.ask.ask_id;
+  try {
+    await (await fetch('/api/vision/ask/respond', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ask_id: askId, decision, via: via || 'ui' }),
+    })).json();
+    VIS.ask = null;
+    renderVisionAsk();
+    if (decision === 'confirm' && els.btnCamShot) els.btnCamShot.click();
+    await loadVisionAsk();
+  } catch (_) { /* 忽略 */ }
+}
+
+if (els.btnAskConfirm) els.btnAskConfirm.onclick = () => respondVisionAsk('confirm', 'ui');
+if (els.btnAskIgnore) els.btnAskIgnore.onclick = () => respondVisionAsk('ignore', 'ui');
+loadVisionAsk();
+setInterval(() => { if (S.page === 'cam') loadVisionAsk(); }, 4000);
+
+/* 语音口令应答：给定一段语音转写文本，若存在 pending 询问则按关键词应答（重拍/不用） */
+async function visionAskByVoice(text) {
+  const t = String(text || '').replace(/\s+/g, '');
+  if (!t) return { acted: false };
+  if (!/(重拍|再拍|拍一张|重新拍|再来一张|不用|不要|算了|忽略|取消)/.test(t)) return { acted: false };
+  try {
+    return await (await fetch('/api/vision/ask/voice', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: t }),
+    })).json();
+  } catch (_) { return { acted: false }; }
+}
 
 if (els.btnHelpAck) els.btnHelpAck.onclick = () => helpAction('ack');
 if (els.btnHelpCancel) els.btnHelpCancel.onclick = () => helpAction('cancel');
@@ -3102,6 +3165,7 @@ async function voiceStartChain(audioId) {
     voiceSetSeg('asr', 'done', `识别文本（Web Speech）：「${text}」`);
     renderVoiceSegments();
     await voicePostState({ stage: 'transcribed', audio_id: audioId, transcript: text, asr_engine: 'browser_speech' });
+    visionAskByVoice(text);
     await voiceTaskAndSpeak(audioId, text);
   } catch (e) {
     voiceNote('链路异常：' + ((e && e.message) || String(e)) + '。可使用下方文字入口完成任务。');
@@ -3119,6 +3183,14 @@ if (els.voiceTextForm) {
     const text = (els.voiceTextInput.value || '').trim();
     if (!text) return;
     els.voiceTextInput.value = '';
+    // 第 9 周：若存在待应答的主动询问，且这句是「重拍 / 不用」，直接应答询问，不当作新任务
+    const askAct = await visionAskByVoice(text);
+    if (askAct && askAct.acted) {
+      els.voiceTextSend.disabled = false;
+      const decided = askAct.ask && askAct.ask.state === 'confirmed' ? '重拍' : '不用（已进入冷却）';
+      els.voiceTextResult.innerHTML = `已应答主动询问：<b>${escHtml(text)}</b> → ${escHtml(decided)}`;
+      return;
+    }
     els.voiceTextSend.disabled = true;
     els.voiceTextResult.innerHTML = `正在执行「${escHtml(text)}」…`;
     try {
