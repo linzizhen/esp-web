@@ -20,10 +20,10 @@
 | 5 | P2 e2e 默认连生产实例 | **已修复** | `e2e-test.js` 默认自建隔离实例（8090-8099 内自选空闲端口 + 独立 `DATA_DIR`），直接跑 `node test/e2e-test.js` 不再连 8080；只有显式 `E2E_PORT=8080` 或 `--production` 才连生产。编排器另注入 `E2E_PORT=8099` 让端口可预期 |
 | 6 | P2 前端每帧全量重绘 | **已优化** | 新增 `lowerBoundByTime()` 二分定位窗口起点、`RANGE_BUF` 复用缓冲、`_chartCache` 缓存（`app.js:525/531/574`） |
 | 7 | P2 LLM 未接入 | **已接入** | 已配置智谱 `glm-4.5-flash`；新增模型润色与 Base URL 归一化 |
-| 8 | P2 命令下发 ≠ 板端已接受（第 5 周发现） | **服务端侧已修复（串口模式生效），固件侧双通道待烧录验证** | `sendCommand()` 只把字节写进串口就算成功，`/api/voice/record` 直接把 `ok` 当 `accepted` 返回；板端 `voice_record.c:571` 的 `if (s_uploading) return false;` 会让 `main.c:1377-1388` 回 `cmd_ack(rid,"busy")`，命令实际被丢弃而服务端仍报 `accepted=true`。现改为按 `request_id` 等板端 ack 再定论（`sendCommandAndWaitAck()`，默认超时 1800 ms），区分 `accepted`/`busy`/`error`/`timeout`/`channel_unavailable`/`mock`；`command-ack-test.js` 95 项断言覆盖。⚠ **但回执上行原本只有串口一条路**：固件侧双通道（`printf` + `ack_task` 走 `http_post`）代码已提交 `f76e0cd`、编译零警告，**尚未烧录**；烧录前纯 WiFi 部署每条命令仍判 `timeout` |
+| 8 | P2 命令下发 ≠ 板端已接受（第 5 周发现） | **服务端侧已修复（串口模式生效），固件侧双通道待烧录验证** | `sendCommand()` 只把字节写进串口就算成功，`/api/voice/record` 直接把 `ok` 当 `accepted` 返回；板端 `voice_record.c:571` 的 `if (s_uploading) return false;` 会让 `main.c:1377-1388` 回 `cmd_ack(rid,"busy")`，命令实际被丢弃而服务端仍报 `accepted=true`。现改为按 `request_id` 等板端 ack 再定论（`sendCommandAndWaitAck()`，默认超时 1800 ms），区分 `accepted`/`busy`/`error`/`timeout`/`channel_unavailable`/`mock`；`command-ack-test.js` 95 项断言覆盖。✅ 固件侧双通道（含 `capture_end_ms` 与实体应答键）已随 **2026-11-30** 固件一并烧录；纯 WiFi 回执仍建议一次纯 WiFi 复验。 |
 
 > 报告原文提到的「145 项测试全过」是当时（2026-10-08）的实际数字。当前为
-> **59 个测试文件、1602 项断言**（入口 `npm test`）。
+> **59 个测试文件、1605 项断言**（入口 `npm test`）。
 
 ---
 
@@ -237,7 +237,7 @@
 2026-10-29 的取证把它的触发条件（链路 RTT）与量级（1.38–9.26 fps 摆动）都定量标定了出来，
 修复方案 A/B 尚未实施（需烧录）。
 
-代码整体质量良好：固件编译零警告，**59 个测试文件、1602 项断言全过**。
+代码整体质量良好：固件编译零警告，**59 个测试文件、1605 项断言全过**。
 
 ---
 
