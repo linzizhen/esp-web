@@ -109,6 +109,48 @@ console.log('\n— ⑧ 原始观测落盘可回读 —');
   ok(lines.length === 2 && lines[0].observed_at === 5 && lines[1].source === 'network', '原始观测逐条落盘（含观测时间）');
 }
 
+console.log('\n— ⑨ 大文件只读尾部（避免启动加载整个 NDJSON）—');
+{
+  const big = path.join(TMP, 'big.ndjson');
+  const lines = [];
+  for (let i = 0; i < 4000; i++) {
+    lines.push(JSON.stringify({ source: 'motion', observed_at: 1000 + i, received_at: 1000 + i, status: 'success', sample: { acc_x_g: 0.1 }, raw: null, replay: false }));
+  }
+  fs.writeFileSync(big, lines.join('\n') + '\n');
+  const st = createSourceStatus({ now: () => 1e12, recordsFile: big, maxInMemory: 500 });
+  const all = st.observations(100000);
+  ok(all.length <= 500, '★ 内存中只保留 maxInMemory 条（不全量加载）', String(all.length));
+  ok(all[all.length - 1].observed_at === 4999, '保留的是最新一条（4000 条第 4000 条 = 4999）', String(all[all.length - 1].observed_at));
+  ok(st.get('motion').attempts === 500, 'per-source 计数与内存窗口一致', String(st.get('motion').attempts));
+}
+
+console.log('\n— ⑩ 索引查询：不受历史总量影响 —');
+{
+  const idxFile = path.join(TMP, 'idx.ndjson');
+  const arr = [];
+  for (let i = 0; i < 3000; i++) arr.push(JSON.stringify({ source: i % 2 ? 'motion' : 'network', observed_at: i, received_at: i, status: 'success', sample: null }));
+  fs.writeFileSync(idxFile, arr.join('\n') + '\n');
+  const st = createSourceStatus({ now: () => 1e12, recordsFile: idxFile, maxInMemory: 1000 });
+  const mo = st.get('motion');
+  ok(mo && mo.attempts > 0 && mo.attempts <= 1000, 'get 只在该来源集合内工作', String(mo && mo.attempts));
+  const t0 = process.hrtime.bigint();
+  for (let i = 0; i < 500; i++) st.list();
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  ok(ms < 1500, '★ 500 次 list() 在 1.5s 内（有索引，非全量扫描）', ms.toFixed(0) + 'ms');
+}
+
+console.log('\n— ⑪ 文件轮转：超阈值不无界增长 —');
+{
+  const rot = path.join(TMP, 'rot.ndjson');
+  const st = createSourceStatus({ now: () => 1e12, recordsFile: rot, maxFileBytes: 2048 });
+  for (let i = 0; i < 200; i++) st.observe({ source: 'motion', observedAt: 1000 + i, status: 'success', sample: { i } });
+  ok(fs.existsSync(rot), '当前文件存在');
+  ok(fs.existsSync(rot + '.1'), '★ 超阈值后轮转为 .1', String(fs.existsSync(rot + '.1')));
+  const cur = fs.statSync(rot).size;
+  ok(cur <= 4096, '轮转后当前文件回落到阈值附近', cur + 'B');
+  ok(st.get('motion').attempts === 200, '轮转不影响内存状态（200 条观测都在）', String(st.get('motion').attempts));
+}
+
 fs.rmSync(TMP, { recursive: true, force: true });
 console.log(`\n结果：${pass} 项通过，${fail} 项失败`);
 process.exit(fail ? 1 : 0);

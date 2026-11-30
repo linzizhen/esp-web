@@ -17,6 +17,8 @@ config.local.json
 data/*.ndjson
 data/records.*.ndjson
 data/prune-manifests/
+# 第 14 周 outbox 落盘（待发送/已接收快照，运行时数据）
+data/sync/
 recordings/*.csv
 # 第 5 周语音链路：录音 WAV + 事件流都是真实素材（可能含人声），
 # 属用户资产，绝不入库。data/*.ndjson 只覆盖 data 根目录，管不到子目录。

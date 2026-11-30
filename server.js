@@ -2118,6 +2118,8 @@ const outbox = createOutbox({
   maxMessages: Number(process.env.SYNC_MAX_MESSAGES || config.syncMaxMessages || 50),
   commandTtlMs: Number(process.env.SYNC_COMMAND_TTL_MS || config.syncCommandTtlMs || 60000),
   backfillThresholdMs: 5000,
+  /* 2026-11-30：落盘，保证「本地已保存」跨重启成立（重启后 pending/failed 不丢）。 */
+  recordsFile: path.join(DATA_DIR, 'sync', 'outbox.ndjson'),
 });
 let syncOffline = false;
 function syncRemoteInfo() {

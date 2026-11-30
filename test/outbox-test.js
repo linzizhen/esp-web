@@ -94,6 +94,23 @@ console.log('\n— ② 立即发送成功 → acked，backfill=false —');
     ok(called === 0, '★ 已取消命令不发送');
   }
 
+  console.log('\n— ⑨ 重启后待发送不丢（持久化）—');
+  {
+    const f = require('node:path').join(require('node:os').tmpdir(), `outbox-persist-${process.pid}.ndjson`);
+    try { require('node:fs').rmSync(f, { force: true }); } catch (_) {}
+    const a = createOutbox({ now: () => 1_800_000_000_000, recordsFile: f });
+    a.add({ kind: 'observation', payload: { keep: 1 } });
+    a.add({ kind: 'command', payload: { cmd: 'collect' } });
+    await a.flush(async () => { throw new Error('offline'); });
+    const before = a.stats();
+    const b = createOutbox({ now: () => 1_800_000_000_000 + 1000, recordsFile: f });
+    const after = b.stats();
+    ok(after.messages === before.messages, '★ 重启后消息条数保留', `${before.messages}->${after.messages}`);
+    ok(after.failed === before.failed, '★ 重启后失败态保留（本地已保存）', `${before.failed}->${after.failed}`);
+    ok(b.list().every((m) => m.observed_at > 0), '重启后仍带原始时间');
+    try { require('node:fs').rmSync(f, { force: true }); } catch (_) {}
+  }
+
   console.log(`\n结果：${pass} 项通过，${fail} 项失败`);
   process.exit(fail ? 1 : 0);
 })();
