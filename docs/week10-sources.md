@@ -58,7 +58,7 @@
 
 ## 六、测试与文件
 
-- 新增测试：`test/source-status-test.js`（18）、`test/sources-api-test.js`（20，隔离实例）、`test/sources-ui-test.js`（21）。
+- 新增测试：`test/source-status-test.js`（27）、`test/sources-api-test.js`（20，隔离实例）、`test/sources-ui-test.js`（21）。
 - 全套：**49 个测试文件 / 1425 项断言全通过**（实跑）。
 - 新增/改动：`lib/source-status.js`、`server.js`（板端帧更新两源 + `/api/sources*`）、`public/{app.js,index.html,style.css}`（「多源」页）、`config.json`、`.gitignore`。
 
