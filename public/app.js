@@ -62,6 +62,9 @@ const els = {
   // 第 9 周：主动询问
   askBanner: $('askBanner'), askTitle: $('askTitle'), askReason: $('askReason'), askNote: $('askNote'),
   btnAskConfirm: $('btnAskConfirm'), btnAskIgnore: $('btnAskIgnore'),
+  // 第 10 周：多源状态
+  sourcesTag: $('sourcesTag'), sourcesNote: $('sourcesNote'), sourcesGrid: $('sourcesGrid'),
+  btnSrcFreshFix: $('btnSrcFreshFix'), btnSrcNoFix: $('btnSrcNoFix'), btnSrcOldFix: $('btnSrcOldFix'), srcReplayNote: $('srcReplayNote'),
   helpChannel: $('helpChannel'), helpId: $('helpId'), helpSteps: $('helpSteps'),
   helpNote: $('helpNote'), helpEvidence: $('helpEvidence'),
   helpHistory: $('helpHistory'), helpHistoryCount: $('helpHistoryCount'),
@@ -3302,7 +3305,7 @@ if (els.btnVoiceUseText) {
 
 // ---------------------------------------------------------------- 分页路由
 // 单页应用 + hash 路由：地址栏 #live / #collect / #records，刷新不丢页面。
-const PAGES = ['live', 'collect', 'help', 'cam', 'records', 'ask', 'voice'];
+const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'records', 'ask', 'voice'];
 function showPage(name) {
   if (!PAGES.includes(name)) name = 'live';
   S.page = name;
@@ -3320,6 +3323,7 @@ function showPage(name) {
   needDraw = true;   // 回到实时页时立即重画（隐藏期间画布尺寸为 0）
   invalidateCanvasRects();   // 页面切换会改变画布可见尺寸，缓存的 rect 需重测
   if (name === 'cam') loadCam();   // 进入摄像头页立即刷新一次状态
+  if (name === 'sources') loadSources();   // 进入多源页立即刷新
   if (name === 'ask') loadNlCap(); // 进入自然语言页刷新能力说明（引擎/白名单）
   if (name === 'voice') voicePoll();   // 进入语音页立即同步一次全链状态
 }
@@ -3747,6 +3751,83 @@ loadHelp();
 // 板端上传 WAV 时 WS 可能正好断开）。只在语音页轮询，避免无谓请求。
 renderVoiceSegments();
 setInterval(() => { if (S.page === 'voice') voicePoll(); }, 3000);
+/* ================= 第 10 周：多源状态 ================= */
+const SRC = { sources: [], now: null };
+const SRC_NAME = { motion: '运动 / 惯性', network: '网络', position: '定位 / GNSS' };
+const SRC_STATUS_TEXT = { not_attempted: '未尝试', no_fix: '无有效解', success: '成功', stale: '陈旧', failed: '失败' };
+function srcStatusClass(s) {
+  if (s === 'success') return 'tag tag-ok';
+  if (s === 'stale' || s === 'no_fix') return 'tag tag-warn';
+  if (s === 'failed') return 'tag tag-err';
+  return 'tag';
+}
+function fmtAge(ms) { if (ms == null) return '—'; if (ms < 1000) return ms + ' ms'; return (ms / 1000).toFixed(1) + ' s'; }
+function srcSample(src, s) {
+  if (!s || !s.sample) return '—';
+  const x = s.sample;
+  if (src === 'motion') return `acc (${x.acc_x_g != null ? x.acc_x_g : '?'}, ${x.acc_y_g != null ? x.acc_y_g : '?'}, ${x.acc_z_g != null ? x.acc_z_g : '?'}) g`;
+  if (src === 'network') return `rssi ${x.rssi != null ? x.rssi : '—'} dBm · ${x.transport || '—'}`;
+  if (src === 'position') return `lat ${x.lat}, lon ${x.lon}${x.label ? ' · ' + x.label : ''}`;
+  return JSON.stringify(x);
+}
+function renderSources() {
+  if (!els.sourcesGrid) return;
+  const list = SRC.sources || [];
+  if (els.sourcesTag) {
+    const anyStale = list.some((s) => s.status === 'stale');
+    const anyBad = list.some((s) => s.status === 'failed');
+    els.sourcesTag.textContent = anyBad ? '有失败来源' : anyStale ? '有陈旧数据' : '正常';
+    els.sourcesTag.className = 'tag' + (anyBad ? ' tag-err' : anyStale ? ' tag-warn' : ' tag-ok');
+  }
+  if (els.sourcesNote) {
+    const net = list.find((s) => s.source === 'network');
+    const pos = list.find((s) => s.source === 'position');
+    if (net && pos && net.status === 'success' && pos.status !== 'success') {
+      els.sourcesNote.textContent = '⚠ 网络在线（rssi ' + (net.sample && net.sample.rssi != null ? net.sample.rssi : '—') + '），但位置未更新（position：' + (SRC_STATUS_TEXT[pos.status] || pos.status) + '）。两者独立，不能把旧位置当当前。';
+    } else {
+      els.sourcesNote.textContent = '各来源独立状态；数据年龄按「观测时间」计算，补传旧数据显示为陈旧。';
+    }
+  }
+  els.sourcesGrid.innerHTML = (list || []).map((s) => {
+    const rows = [
+      ['观测时间', s.observed_at ? new Date(s.observed_at).toLocaleString('zh-CN', { hour12: false }) : '—'],
+      ['接收时间', s.received_at ? new Date(s.received_at).toLocaleString('zh-CN', { hour12: false }) : '—'],
+      ['数据年龄', fmtAge(s.age_ms)],
+      ['当前样本', srcSample(s.source, s)],
+    ];
+    let extra = '';
+    if (s.source === 'position' && s.last_fix) {
+      const old = s.last_fix;
+      extra = '<div class="src-lastfix">上次有效位置：<b>' + escHtml(String(old.sample && old.sample.lat)) + ', ' + escHtml(String(old.sample && old.sample.lon)) + '</b>（观测于 ' + escHtml(new Date(old.observed_at).toLocaleString('zh-CN', { hour12: false })) + '，' + escHtml(fmtAge(Math.max(0, Date.now() - old.observed_at))) + '前） · 本次：' + escHtml(SRC_STATUS_TEXT[s.status] || s.status) + '</div>';
+    } else if (s.source === 'position' && s.status !== 'success') {
+      extra = '<div class="src-lastfix">无有效位置（不补造坐标）</div>';
+    }
+    return '<div class="src-card" data-src="' + escHtml(s.source) + '">' +
+      '<div class="src-head"><span class="src-name">' + escHtml(SRC_NAME[s.source] || s.source) + '</span>' +
+      '<span class="' + srcStatusClass(s.status) + '">' + escHtml(SRC_STATUS_TEXT[s.status] || s.status) + '</span></div>' +
+      '<div class="src-rows">' + rows.map((r) => '<div class="src-kv"><span class="src-k">' + escHtml(r[0]) + '</span><span class="src-v">' + escHtml(String(r[1])) + '</span></div>').join('') + '</div>' +
+      extra + '</div>';
+  }).join('');
+}
+async function loadSources() {
+  try {
+    const j = await (await fetch('/api/sources')).json();
+    SRC.sources = j.sources || []; SRC.now = j.now || Date.now();
+    renderSources();
+  } catch (_) { if (els.sourcesNote) els.sourcesNote.textContent = '读取多源状态失败'; }
+}
+async function injectSource(body, note) {
+  try {
+    const r = await (await fetch('/api/sources/observe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })).json();
+    if (els.srcReplayNote) els.srcReplayNote.textContent = r.ok ? ('已注入：' + note) : ('注入失败：' + (r.error || ''));
+    await loadSources();
+  } catch (e) { if (els.srcReplayNote) els.srcReplayNote.textContent = '注入失败：' + e.message; }
+}
+if (els.btnSrcFreshFix) els.btnSrcFreshFix.onclick = () => injectSource({ source: 'position', status: 'success', observed_at: Date.now(), lat: 31.2304, lon: 121.4737, label: '回放样例位置' }, '新位置（回放）');
+if (els.btnSrcNoFix) els.btnSrcNoFix.onclick = () => injectSource({ source: 'position', status: 'no_fix', observed_at: Date.now() }, 'no_fix（回放·无有效解，不是设备故障）');
+if (els.btnSrcOldFix) els.btnSrcOldFix.onclick = () => injectSource({ source: 'position', status: 'success', observed_at: Date.now() - 120000, lat: 31.2304, lon: 121.4737, label: '2 分钟前的旧位置' }, '旧位置（2 分钟前·回放）');
+setInterval(() => { if (S.page === 'sources') loadSources(); }, 2000);
+
 connect();
 
 })();

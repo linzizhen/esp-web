@@ -1040,3 +1040,14 @@ select.inp { cursor: pointer; font-family: var(--sans); }
 .ask-note { flex-basis: 100%; font-size: 12px; color: var(--dim); line-height: 1.5; }
 .btn-sm { padding: 5px 12px; font-size: 13px; }
 @media (max-width: 640px) { .ask-actions { width: 100%; } }
+
+/* ============ 第 10 周：多源状态 ============ */
+.src-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 10px 0; }
+.src-card { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-2); padding: 12px 14px; min-width: 0; }
+.src-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.src-name { font-weight: 600; color: var(--ink); }
+.src-rows { display: flex; flex-direction: column; gap: 4px; }
+.src-kv { display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px; }
+.src-k { color: var(--dim); flex: none; }
+.src-v { color: var(--ink-2); overflow-wrap: anywhere; text-align: right; }
+.src-lastfix { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--ink-2); line-height: 1.5; }
