@@ -104,6 +104,7 @@ const SUITES = [
   { name: 'sync-ui', file: 'sync-ui-test.js', kind: 'unit' },
   { name: 'sync-api', file: 'sync-api-test.js', kind: 'integration' },
   { name: 'week15-integration', file: 'week15-integration-test.js', kind: 'integration' },
+  { name: 'week16-metrics', file: 'week16-metrics-test.js', kind: 'unit' },
   { name: 'diag-hygiene', file: 'diag-hygiene-test.js', kind: 'integration' },
   { name: 'command-ack',  file: 'command-ack-test.js', kind: 'integration' },
   { name: 'e2e',          file: 'e2e-test.js',         kind: 'e2e', needsServer: false },
