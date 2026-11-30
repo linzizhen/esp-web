@@ -335,6 +335,8 @@ console.log('\n— ⑭ ★ 用主帧序号识别板子重启（observeBootSeq）
     ok(store.observeBootSeq(500100) === false, '序号正常前进不算重启');
     ok(store.observeBootSeq(500050) === false, '小幅回退（双通道/乱序）不算重启');
     ok(store.observeBootSeq(12) === true, '★ 序号大幅回退 → 判定重启');
+    ok(store.observeBootSeq(13) === false, '★ 重启后下一帧不重复误报（基准已下移）');
+    ok(store.observeBootSeq(14) === false, '重启后继续正常前进不误报');
 
     // 重启后抓拍序号归零，应被正常接受
     const b = store.begin({ trigger: 'ui' });
