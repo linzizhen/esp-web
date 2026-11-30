@@ -38,6 +38,8 @@ const { createPreferences } = require('./lib/preferences.js');
 const { createCapabilities } = require('./lib/capabilities.js');
 const { createTargetInfer } = require('./lib/target-infer.js');
 const { localIntent } = require('./lib/local-intents.js');
+/* 第 14 周：离线待同步 outbox（本地已保存 → 远端待接收 → 已接收/补传）。 */
+const { createOutbox } = require('./lib/outbox.js');
 /* 本机离线识别有两条实现，都不联网、不上传，录音不出这台电脑：
  *   1) Vosk small-cn（首选）：Kaldi 系 DNN 模型，对远场/带噪的板载录音明显更稳
  *      实测同一段录音 Vosk 听出「喂喂喂听得到吗…」，Windows 自带只能扒出碎片。
@@ -2108,6 +2110,33 @@ function currentCameraStatus() {
   if (sh && sh.state === 'captured') return 'ok';
   return 'unknown';
 }
+
+/* 第 14 周：outbox 与远端同步（无 VPS 时用本地回环模拟远端，页面明确标注）。 */
+const outbox = createOutbox({
+  maxMessages: Number(process.env.SYNC_MAX_MESSAGES || config.syncMaxMessages || 50),
+  commandTtlMs: Number(process.env.SYNC_COMMAND_TTL_MS || config.syncCommandTtlMs || 60000),
+  backfillThresholdMs: 5000,
+});
+let syncOffline = false;
+function syncRemoteInfo() {
+  const loop = process.env.SYNC_LOOPBACK_DEMO === '1' || config.syncLoopbackDemo === true;
+  let remote = 'unconfigured';
+  if (syncOffline) remote = 'simulated_offline';
+  else if (config.remoteSyncUrl) remote = 'online';
+  else if (loop) remote = 'loopback_mock';
+  return { remote, loop, url: config.remoteSyncUrl || null };
+}
+async function remoteSend(msg) {
+  if (syncOffline) throw new Error('offline');
+  const info = syncRemoteInfo();
+  let url = config.remoteSyncUrl;
+  if (!url && info.loop) url = `http://127.0.0.1:${config.httpPort || process.env.PORT || 8080}/api/remote-mock/ingest`;
+  if (!url) throw new Error('remote_not_configured');
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(msg) });
+  if (!r.ok) throw new Error('remote_http_' + r.status);
+  return { ok: true, remote: (!config.remoteSyncUrl && info.loop) ? 'loopback_mock' : 'remote' };
+}
+const syncInbox = [];
 
 /* 密钥脱敏：只回前 3 + 后 4 位，任何接口不得返回完整 key */
 function maskKey(k) {
@@ -4583,6 +4612,37 @@ async function handleRequest(req, res) {
     if (!file || !fs.existsSync(file)) return json(res, 404, { ok: false, error: 'shot_file_missing' });
     const r = await targetInfer.infer({ imagePath: file });
     return json(res, 200, Object.assign({ ok: true, shot_id: usedId }, r));
+  }
+
+  /* ---- 第 14 周：离线待同步（本地已保存 / 远端待接收） ---- */
+  if (p === '/api/sync/status' && req.method === 'GET') {
+    const info = syncRemoteInfo();
+    return json(res, 200, { ok: true, remote: info.remote, offline: syncOffline, loopbackDemo: info.loop, remoteUrl: info.url, counts: outbox.stats(), dropped: outbox.getDropped().slice(-20), inbox: syncInbox.length });
+  }
+  if (p === '/api/outbox' && req.method === 'GET') {
+    const limit = Number(url.searchParams.get('limit')) || 50;
+    return json(res, 200, { ok: true, messages: outbox.list(limit), counts: outbox.stats(), dropped: outbox.getDropped().slice(-20) });
+  }
+  if (p === '/api/outbox/enqueue' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const obs = Number(body.observed_at);
+    const r = outbox.add({ kind: body.kind, payload: body.payload, observedAt: Number.isFinite(obs) ? obs : undefined });
+    return json(res, r.ok ? 200 : 409, Object.assign({ ok: r.ok }, r));
+  }
+  if (p === '/api/sync/retry' && req.method === 'POST') {
+    const summary = await outbox.flush(remoteSend);
+    return json(res, 200, { ok: true, summary, counts: outbox.stats(), remote: syncRemoteInfo().remote });
+  }
+  if (p === '/api/sync/mode' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    syncOffline = body.offline === true;
+    return json(res, 200, { ok: true, offline: syncOffline, remote: syncRemoteInfo().remote });
+  }
+  if (p === '/api/remote-mock/ingest' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    syncInbox.push({ id: body.id || null, kind: body.kind || null, observed_at: body.observed_at || null, received_at: Date.now() });
+    if (syncInbox.length > 200) syncInbox.shift();
+    return json(res, 200, { ok: true, received_at: Date.now(), note: 'loopback_mock_remote' });
   }
 
   if (p === '/api/cam' && req.method === 'POST') {

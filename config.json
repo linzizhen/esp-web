@@ -40,6 +40,10 @@
   },
   "networkProbeEnabled": true,
   "networkProbeUrl": "https://open.bigmodel.cn/api/paas/v4",
+  "syncMaxMessages": 50,
+  "syncCommandTtlMs": 60000,
+  "syncLoopbackDemo": false,
+  "remoteSyncUrl": "",
   "fieldUnits": {
     "temp_c": "°C",
     "temperature": "°C",

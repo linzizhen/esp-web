@@ -74,6 +74,9 @@ const els = {
   // 第 13 周：运行位置与能力
   capsTag: $('capsTag'), capsNote: $('capsNote'), capsDevice: $('capsDevice'), capsEdge: $('capsEdge'), capsCloud: $('capsCloud'),
   btnCapsOffline: $('btnCapsOffline'), btnCapsOnline: $('btnCapsOnline'), btnTargetInfer: $('btnTargetInfer'), targetInferResult: $('targetInferResult'),
+  // 第 14 周：离线待同步
+  syncTag: $('syncTag'), syncNote: $('syncNote'), syncCounts: $('syncCounts'), syncDropped: $('syncDropped'), syncList: $('syncList'),
+  btnSyncEnqueueObs: $('btnSyncEnqueueObs'), btnSyncEnqueueCmd: $('btnSyncEnqueueCmd'), btnSyncRetry: $('btnSyncRetry'), btnSyncOffline: $('btnSyncOffline'), btnSyncOnline: $('btnSyncOnline'),
   helpChannel: $('helpChannel'), helpId: $('helpId'), helpSteps: $('helpSteps'),
   helpNote: $('helpNote'), helpEvidence: $('helpEvidence'),
   helpHistory: $('helpHistory'), helpHistoryCount: $('helpHistoryCount'),
@@ -3316,7 +3319,7 @@ if (els.btnVoiceUseText) {
 
 // ---------------------------------------------------------------- 分页路由
 // 单页应用 + hash 路由：地址栏 #live / #collect / #records，刷新不丢页面。
-const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'prefs', 'caps', 'records', 'ask', 'voice'];
+const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'prefs', 'caps', 'sync', 'records', 'ask', 'voice'];
 function showPage(name) {
   if (!PAGES.includes(name)) name = 'live';
   S.page = name;
@@ -3338,6 +3341,7 @@ function showPage(name) {
   if (name === 'context') loadContext();   // 进入上下文页立即刷新
   if (name === 'prefs') loadPrefs();        // 进入偏好页立即刷新
   if (name === 'caps') loadCaps();          // 进入能力页立即刷新
+  if (name === 'sync') loadSync();           // 进入同步页立即刷新
   if (name === 'ask') loadNlCap(); // 进入自然语言页刷新能力说明（引擎/白名单）
   if (name === 'voice') voicePoll();   // 进入语音页立即同步一次全链状态
 }
@@ -3921,6 +3925,30 @@ if (els.btnTargetInfer) els.btnTargetInfer.onclick = async () => {
 };
 loadCaps();
 setInterval(() => { if (S.page === 'caps') loadCaps(); }, 5000);
+
+/* ================= 第 14 周：离线待同步 ================= */
+const SYNC = { data: null };
+const SYNC_REMOTE_TEXT = { online: '在线', offline: '离线', simulated_offline: '注入断网', unconfigured: '未配置远端（无 VPS）', loopback_mock: '回环模拟远端' };
+function renderSync() {
+  const d = SYNC.data; if (!els.syncList || !d) return;
+  const c = d.counts || {};
+  if (els.syncTag) { els.syncTag.textContent = SYNC_REMOTE_TEXT[d.remote] || d.remote; els.syncTag.className = 'tag ' + (d.remote === 'online' ? 'tag-ok' : 'tag-warn'); }
+  if (els.syncNote) els.syncNote.textContent = `远端：${SYNC_REMOTE_TEXT[d.remote] || d.remote}${d.loopbackDemo ? '（回环模拟，非真实 VPS）' : ''} · 本地已保存 ≠ 远端已接收`;
+  if (els.syncCounts) els.syncCounts.textContent = `待发送 ${c.pending || 0} · 发送中 ${c.sending || 0} · 已接收 ${c.acked || 0} · 失败 ${c.failed || 0} · 过期 ${c.expired || 0} · 丢弃 ${c.dropped || 0}`;
+  if (els.syncDropped) els.syncDropped.innerHTML = (d.dropped && d.dropped.length) ? ('<span style="color:var(--bad)">⚠ 队列满已丢弃 ' + d.dropped.length + ' 条（不静默）：' + d.dropped.slice(-3).map((x) => escHtml(x.dropped_id + '@' + new Date(x.observed_at).toLocaleTimeString())).join('，') + '</span>') : '';
+  if (els.syncList) {
+    els.syncList.innerHTML = '<div class="ctx-h2">队列</div>' + (d.messages || []).slice().reverse().map((m) => `<div class="ctx-item"><b>${escHtml(m.id)}</b> <span class="tag ${m.status === 'acked' ? 'tag-ok' : 'tag-warn'}">${escHtml(m.status)}</span>${m.backfill ? ' <span class="tag tag-warn">补传</span>' : ''}<div class="ctx-sub">${escHtml(m.kind)} · 原始 ${fmtTs(m.observed_at)}${m.acked_at ? ' · 补传 ' + fmtTs(m.acked_at) : ''}${m.last_error ? ' · ' + escHtml(m.last_error) : ''}</div></div>`).join('');
+  }
+}
+async function loadSync() { try { const j = await (await fetch('/api/sync/status')).json(); const q = await (await fetch('/api/outbox?limit=50')).json(); SYNC.data = Object.assign({}, j, { messages: q.messages, dropped: q.dropped || j.dropped, counts: q.counts || j.counts }); renderSync(); } catch (_) { if (els.syncNote) els.syncNote.textContent = '读取同步状态失败'; } }
+async function syncPost(path, body) { try { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); await loadSync(); return r; } catch (_) { return null; } }
+if (els.btnSyncEnqueueObs) els.btnSyncEnqueueObs.onclick = () => syncPost('/api/outbox/enqueue', { kind: 'observation', payload: { demo: true }, observed_at: Date.now() });
+if (els.btnSyncEnqueueCmd) els.btnSyncEnqueueCmd.onclick = () => syncPost('/api/outbox/enqueue', { kind: 'command', payload: { cmd: 'collect' } });
+if (els.btnSyncRetry) els.btnSyncRetry.onclick = () => syncPost('/api/sync/retry', {});
+if (els.btnSyncOffline) els.btnSyncOffline.onclick = () => syncPost('/api/sync/mode', { offline: true });
+if (els.btnSyncOnline) els.btnSyncOnline.onclick = () => syncPost('/api/sync/mode', { offline: false });
+loadSync();
+setInterval(() => { if (S.page === 'sync') loadSync(); }, 3000);
 
 connect();
 
