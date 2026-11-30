@@ -311,7 +311,7 @@ curl -s http://127.0.0.1:8080/api/state        # transport 仍为 wifi，seq 继
 
 ---
 
-## 7. 自检脚本（63 个测试文件、1664 项断言，全部通过）
+## 7. 自检脚本（64 个测试文件、1674 项断言，全部通过）
 
 > **跑自检前不必拔开发板**：测试实例统一使用 `test/.test-config.json` 隔离配置
 > （`autoDetect:false`）。若让测试实例连上真实板子，板子持续上报会使
@@ -389,6 +389,7 @@ node test/outbox-test.js             # 17 项  第 14 周：离线待同步队�
 node test/sync-api-test.js           # 12 项  第 14 周：/api/sync* + 回环模拟远端 + 断网注入
 node test/sync-ui-test.js            # 18 项  第 14 周：前端契约（同步页、双状态、补传、丢弃告警）
 node test/week15-integration-test.js # 8 例  第 15 周：系统联调异常序列（重复/取消/过期/服务不可用/乱序）
+node test/week16-metrics-test.js     # 10 项  第 16 周：体验指标计算器（仅公式；synthetic 夹具）
 node test/voice-hero-contract-test.js # 68 项  语音页「现在在做什么」决策卡与大字文字卡契约 + 指示灯心跳/四档状态契约
 node test/diag-hygiene-test.js # 13 项  /api/diag 口径：设备日志行单独计数、不再算「无效行」；设备路径不被 WiFi 标签冒充
 ```
