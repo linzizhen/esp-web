@@ -2,16 +2,19 @@
 /* P0 修复专项验证：采集并发防护 / 幂等复用
  * 隔离实例 8097 + 独立 DATA_DIR + mockDevice，不碰主服务与真机 */
 const http = require('node:http');
+const net = require('node:net');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const PORT = 8097;
+let PORT = 8097;
 const ROOT = path.join(__dirname, '..');
 const TEST_DATA = path.join(__dirname, '.test-data-p0');
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { fail++; console.error('  ✗', m); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function portFree(p) { return new Promise((res) => { const s = net.createServer(); s.once('error', () => res(false)); s.once('listening', () => s.close(() => res(true))); s.listen(p, '127.0.0.1'); }); }
+async function pickPort(start) { for (let p = start; p < start + 30; p++) if (await portFree(p)) return p; throw new Error('无可用端口'); }
 function req(method, p, body) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;
@@ -22,13 +25,19 @@ function req(method, p, body) {
 
 (async () => {
   try { fs.mkdirSync(TEST_DATA, { recursive: true }); } catch (_) {}
-  // 专用配置：mockDevice 让服务端自答回执与观测（模拟模式明确标注）
+  PORT = await pickPort(8097);   // 动态端口，避免固定 8097 被占用导致 ECONNREFUSED 偶发失败
   const cfg = Object.assign({}, require('./.test-config.json'), { httpPort: PORT, host: '127.0.0.1', mockDevice: true, collectTimeoutMs: 4000 });
   const cfgPath = path.join(__dirname, '.test-p0-config.json');
   fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
 
   const srv = spawn('node', ['server.js'], { cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', CONFIG_PATH: cfgPath, DATA_DIR: TEST_DATA , NL_CONFIG_PATH: __dirname + '/.test-nl-local-absent.json', NL_ENDPOINT: '', NL_API_KEY: ''}), stdio: 'ignore' });
-  await sleep(1200);
+  // 轮询等就绪，而不是死等 1.2s（机器负载高时 1.2s 不够，会报 ECONNREFUSED）
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    try { const r = await req('GET', '/api/collect'); if (r.status === 200) { ready = true; break; } } catch (_) {}
+    await sleep(200);
+  }
+  if (!ready) { console.error('  ✗ 隔离实例未就绪'); try { srv.kill(); } catch (_) {} process.exit(1); }
 
   try {
     // ---- 场景 1：并发 3 次 POST /api/collect，应只产生 1 个请求 ----
