@@ -352,6 +352,8 @@ function broadcast(obj) {
 /*   ④ 前端只认 request_id：只展示带该 id 的观测，绝不读库里最后一条       */
 /* ------------------------------------------------------------------ */
 const REQUESTS = new Map();          // request_id -> request
+/* 第 15 周：help 事件按 help_id+event 去重（同一事件重复到达不重复提醒）。 */
+const helpSeen = new Set();
 const REQUEST_KEEP = 50;             // 内存中保留最近 N 条
 const collectTimeoutMs = () => config.collectTimeoutMs || 8000;   // 下发后多久没等到新观测 → 超时
 /* 等板端 ack 的默认时长（第 5 周收尾）。
@@ -3589,6 +3591,12 @@ function handleLine(line, source) {
         if (obj.type === 'help') {
           stats.linesValid++;
           pushRaw(trimmed, true);
+          /* 第 15 周：同一 help_id+event 重复到达只处理一次（不重复提醒/不重复触发） */
+          if (obj.help_id) {
+            const hk = String(obj.help_id) + ':' + String(obj.event || '');
+            if (helpSeen.has(hk)) { stats.linesDuplicate = (stats.linesDuplicate || 0) + 1; return; }
+            helpSeen.add(hk); if (helpSeen.size > 500) { const it = helpSeen.values().next().value; helpSeen.delete(it); }
+          }
           onHelpEvent(obj);
           return;
         }
@@ -4628,6 +4636,11 @@ async function handleRequest(req, res) {
     const obs = Number(body.observed_at);
     const r = outbox.add({ kind: body.kind, payload: body.payload, observedAt: Number.isFinite(obs) ? obs : undefined });
     return json(res, r.ok ? 200 : 409, Object.assign({ ok: r.ok }, r));
+  }
+  if (p === '/api/outbox/cancel' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const r = outbox.cancel(String(body.id || ''));
+    return json(res, r.ok ? 200 : 400, Object.assign({ ok: r.ok }, r));
   }
   if (p === '/api/sync/retry' && req.method === 'POST') {
     const summary = await outbox.flush(remoteSend);
