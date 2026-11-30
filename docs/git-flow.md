@@ -66,11 +66,11 @@ git push origin --delete feature/llm-多轮对话   # 远端删除（若推送�
 ```bash
 git checkout master
 git merge --no-ff develop
-git tag -a v1.2.0 -m "第 4 周：自然语言查询与受限工具"
+git tag -a v1.4.0 -m "第 9 周：视觉事件触发主动询问"
 git push origin master --tags
 ```
 
-打标签便于日后 `git checkout v1.2.0` 复现任意历史版本。
+打标签便于日后 `git checkout v1.4.0` 复现任意历史版本。
 
 ---
 
@@ -207,15 +207,10 @@ git blame <file>
 
 ## 六、当前仓库状态
 
-- 长期分支：`master`（稳定版）、`develop`（集成）
-- `develop` 领先 `master` 52 个提交，尚未合并发布
+- 长期分支：`master`（稳定版）、`develop`（集成）；`feature/*` 短生命周期，用完即删
+- 发布标签：`v1.0.0` → `v1.1.0` → `v1.1.1` → `v1.2.0` → `v1.3.0` → **`v1.4.0`（第 9 周：视觉事件触发主动询问）**
+- 发布方式：`develop` 以 `--no-ff` 合入 `master` 并打标签，随后把 `master` 合回 `develop`，两者指向同一发布提交
 - 测试：`npm test` → 46 个测试文件、1364 项断言
 - 只读审计：`npm run audit`
 
-**分支现状说明**：截至 2026-10-26，`develop` 上的 32 个提交都是**直接提交**，
-没有走 `feature/*`。原因是这批改动是在分支模型确立之前就已在工作区堆好的
-存量，只能先按主题拆成原子提交补记历史。**从此往后的新功能一律走
-`feature/*`**，见第二节第 1 步。
-
-**下一步建议**：验证一段时间后，按第二节第 4 步把 `develop` 合并到
-`master` 并打 `v1.0.0` 标签。
+**分支现状说明**：早期（分支模型确立前）`develop` 上积累了大量**直接提交**的存量，已按主题拆成原子提交补记历史；模型确立后，每次发布都走「`develop` → `master`（`--no-ff`）→ 打标签 → 回并 `develop`」。**从此往后的新功能一律走 `feature/*`**：从 `develop` 切出 → 完成后 `--no-ff` 合回 `develop` → 随发布合入 `master`。
