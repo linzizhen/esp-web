@@ -71,6 +71,9 @@ const els = {
   // 第 12 周：用户偏好
   prefsTag: $('prefsTag'), prefsNote: $('prefsNote'), prefsMuted: $('prefsMuted'), prefsVersions: $('prefsVersions'), prefsStats: $('prefsStats'),
   prefEventKey: $('prefEventKey'), prefDecision: $('prefDecision'), prefTtl: $('prefTtl'), btnPrefApply: $('btnPrefApply'), btnPrefReset: $('btnPrefReset'), btnPrefRollback: $('btnPrefRollback'), prefResult: $('prefResult'),
+  // 第 13 周：运行位置与能力
+  capsTag: $('capsTag'), capsNote: $('capsNote'), capsDevice: $('capsDevice'), capsEdge: $('capsEdge'), capsCloud: $('capsCloud'),
+  btnCapsOffline: $('btnCapsOffline'), btnCapsOnline: $('btnCapsOnline'), btnTargetInfer: $('btnTargetInfer'), targetInferResult: $('targetInferResult'),
   helpChannel: $('helpChannel'), helpId: $('helpId'), helpSteps: $('helpSteps'),
   helpNote: $('helpNote'), helpEvidence: $('helpEvidence'),
   helpHistory: $('helpHistory'), helpHistoryCount: $('helpHistoryCount'),
@@ -3313,7 +3316,7 @@ if (els.btnVoiceUseText) {
 
 // ---------------------------------------------------------------- 分页路由
 // 单页应用 + hash 路由：地址栏 #live / #collect / #records，刷新不丢页面。
-const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'prefs', 'records', 'ask', 'voice'];
+const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'prefs', 'caps', 'records', 'ask', 'voice'];
 function showPage(name) {
   if (!PAGES.includes(name)) name = 'live';
   S.page = name;
@@ -3334,6 +3337,7 @@ function showPage(name) {
   if (name === 'sources') loadSources();   // 进入多源页立即刷新
   if (name === 'context') loadContext();   // 进入上下文页立即刷新
   if (name === 'prefs') loadPrefs();        // 进入偏好页立即刷新
+  if (name === 'caps') loadCaps();          // 进入能力页立即刷新
   if (name === 'ask') loadNlCap(); // 进入自然语言页刷新能力说明（引擎/白名单）
   if (name === 'voice') voicePoll();   // 进入语音页立即同步一次全链状态
 }
@@ -3895,6 +3899,28 @@ if (els.btnPrefReset) els.btnPrefReset.onclick = () => postPrefs('/api/preferenc
 if (els.btnPrefRollback) els.btnPrefRollback.onclick = () => { const cur = (PREFS.data && PREFS.data.version) || 0; postPrefs('/api/preferences/rollback', { version: Math.max(0, cur - 1) }); };
 loadPrefs();
 setInterval(() => { if (S.page === 'prefs') loadPrefs(); }, 4000);
+
+/* ================= 第 13 周：运行位置与能力 ================= */
+const CAPS = { data: null };
+function renderCaps() {
+  const d = CAPS.data; if (!els.capsDevice || !d) return;
+  const g = d.groups || { device: [], edge_host: [], cloud: [] };
+  if (els.capsTag) { const off = d.mode === 'offline'; els.capsTag.textContent = off ? '离线' : '在线'; els.capsTag.className = 'tag ' + (off ? 'tag-warn' : 'tag-ok'); }
+  if (els.capsNote) els.capsNote.textContent = `模式：${d.mode === 'offline' ? '离线（云端已降级）' : '在线'}；断网后设备端与近端边缘主机仍可用。`;
+  const item = (c) => `<div class="ctx-item"><span class="tag ${c.available ? 'tag-ok' : 'tag-warn'}">${c.available ? '可用' : '不可用'}</span> ${escHtml(c.name)}<div class="ctx-sub">${escHtml(c.runsOn)} · ${escHtml(c.statusNote || '')}</div></div>`;
+  if (els.capsDevice) els.capsDevice.innerHTML = (g.device || []).map(item).join('');
+  if (els.capsEdge) els.capsEdge.innerHTML = (g.edge_host || []).map(item).join('');
+  if (els.capsCloud) els.capsCloud.innerHTML = (g.cloud || []).map(item).join('');
+}
+async function loadCaps() { try { const j = await (await fetch('/api/capabilities')).json(); CAPS.data = j; renderCaps(); } catch (_) { if (els.capsNote) els.capsNote.textContent = '读取能力失败'; } }
+async function setCapsMode(offline) { try { const j = await (await fetch('/api/capabilities/mode', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offline }) })).json(); CAPS.data = j; renderCaps(); } catch (_) { /* ignore */ } }
+if (els.btnCapsOffline) els.btnCapsOffline.onclick = () => setCapsMode(true);
+if (els.btnCapsOnline) els.btnCapsOnline.onclick = () => setCapsMode(false);
+if (els.btnTargetInfer) els.btnTargetInfer.onclick = async () => {
+  try { const j = await (await fetch('/api/target-infer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json(); if (els.targetInferResult) els.targetInferResult.textContent = j.ok ? (`runner=${j.runner} · ${j.label || ''} · ${j.usability ? ('可用性=' + j.usability + ' ') : ''}${j.note || ''}`) : ('失败：' + (j.error || '')); } catch (e) { if (els.targetInferResult) els.targetInferResult.textContent = '失败：' + e.message; }
+};
+loadCaps();
+setInterval(() => { if (S.page === 'caps') loadCaps(); }, 5000);
 
 connect();
 

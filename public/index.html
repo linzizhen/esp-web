@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/style.css?v=22" />
+<link rel="stylesheet" href="/style.css?v=23" />
 <script>
 /* 主题防闪烁：样式生效前先把用户选择写到 <html data-theme>，
    否则深色用户每次刷新都会看到一帧浅色底闪一下。
@@ -90,6 +90,10 @@
     <a href="#prefs" class="pagetab" data-page="prefs">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
       偏好
+    </a>
+    <a href="#caps" class="pagetab" data-page="caps">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M2 20h20" /></svg>
+      能力
     </a>
     <a href="#records" class="pagetab" data-page="records">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></svg>
@@ -522,6 +526,28 @@
       </div>
     </section>
 
+    <!-- ==================== 运行位置与能力 ==================== -->
+    <section class="page" data-page="caps">
+      <div class="grid">
+        <section class="card" style="grid-column: 1 / -1">
+          <div class="card-head"><h2>运行位置与能力 · 设备端 / 近端边缘 / 云端</h2><span id="capsTag" class="tag">读取中</span></div>
+          <div id="capsNote" class="ctrl-note"></div>
+          <div class="collect-actions" style="margin: 8px 0">
+            <button id="btnCapsOffline" class="btn btn-ghost">模拟断网（离线）</button>
+            <button id="btnCapsOnline" class="btn btn-primary">恢复联网</button>
+            <button id="btnTargetInfer" class="btn btn-ghost">目标端推理（最近抓拍）</button>
+          </div>
+          <div class="ctx-grid">
+            <div class="ctx-col"><h3 class="ctx-h">设备端 device</h3><div id="capsDevice"></div></div>
+            <div class="ctx-col"><h3 class="ctx-h">近端边缘主机 edge-host</h3><div id="capsEdge"></div></div>
+            <div class="ctx-col"><h3 class="ctx-h">联网 / 云 cloud</h3><div id="capsCloud"></div></div>
+          </div>
+          <div id="targetInferResult" class="ctrl-note"></div>
+          <p class="hint">断网后云端能力标记「不可用 · 已降级」，设备端/边缘主机保持可用；目标端推理未配置时用近端边缘主机并标「目标设备验收待补」，<b>不以电脑推理冒充端侧验收</b>。</p>
+        </section>
+      </div>
+    </section>
+
     <!-- ==================== ④ 记录与设备 ==================== -->
     <section class="page" data-page="records">
       <div class="grid">
@@ -846,6 +872,6 @@
 
   <footer class="foot">所有数值均由 ESP32 真实上报；停采保留旧值并提示「未更新」，拔线 / 释放串口立即清空。</footer>
 </div>
-<script src="/app.js?v=57"></script>
+<script src="/app.js?v=58"></script>
 </body>
 </html>

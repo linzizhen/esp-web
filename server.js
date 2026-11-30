@@ -34,6 +34,10 @@ const { createSourceStatus } = require('./lib/source-status.js');
 const { createContextEngine } = require('./lib/context-engine.js');
 /* 第 12 周：用户偏好（显式反馈 → 版本化偏好 → 影响后续提醒）。 */
 const { createPreferences } = require('./lib/preferences.js');
+/* 第 13 周：运行位置能力目录 / 目标端推理 / 离线本地意图。 */
+const { createCapabilities } = require('./lib/capabilities.js');
+const { createTargetInfer } = require('./lib/target-infer.js');
+const { localIntent } = require('./lib/local-intents.js');
 /* 本机离线识别有两条实现，都不联网、不上传，录音不出这台电脑：
  *   1) Vosk small-cn（首选）：Kaldi 系 DNN 模型，对远场/带噪的板载录音明显更稳
  *      实测同一段录音 Vosk 听出「喂喂喂听得到吗…」，Windows 自带只能扒出碎片。
@@ -2059,6 +2063,14 @@ const contextEngine = createContextEngine({ ruleVersion: 'ctx-rules-v1' });
 /* 第 12 周：偏好引擎（版本化，可回退；只存显式规则结果，不做在线训练）。 */
 const PREFS_DIR = path.join(DATA_DIR, 'preferences');
 const preferences = createPreferences({ recordsFile: path.join(PREFS_DIR, 'versions.ndjson') });
+
+/* 第 13 周：能力目录 + 目标端推理（未配 TARGET_INFER_URL 时走近端边缘主机并标待补）。 */
+const capabilities = createCapabilities();
+const targetInfer = createTargetInfer({
+  targetUrl: process.env.TARGET_INFER_URL || config.targetInferUrl || '',
+  measureMetrics: visionMeasure,
+  thresholds: config.visionThresholds || undefined,
+});
 function currentCameraStatus() {
   const recs = vision.list();
   const last = recs.length ? recs[recs.length - 1] : null;
@@ -4497,6 +4509,33 @@ async function handleRequest(req, res) {
     return json(res, r.ok ? 200 : 400, Object.assign({ ok: r.ok }, r));
   }
 
+  /* ---- 第 13 周：能力目录 / 目标端推理 ---- */
+  if (p === '/api/capabilities' && req.method === 'GET') {
+    return json(res, 200, { ok: true, mode: capabilities.isOffline() ? 'offline' : 'online', capabilities: capabilities.list(), groups: capabilities.groups() });
+  }
+  if (p === '/api/capabilities/mode' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    capabilities.setOffline(body.offline === true);
+    return json(res, 200, { ok: true, mode: capabilities.isOffline() ? 'offline' : 'online', capabilities: capabilities.list() });
+  }
+  if (p === '/api/target-infer' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const shotId = String(body.shot_id || '').trim();
+    let file = null, usedId = shotId;
+    if (shotId) {
+      const shot = snapshots.get(shotId);
+      if (!shot || shot.state !== 'captured') return json(res, 400, { ok: false, error: 'shot_not_captured', shot_id: shotId });
+      file = snapshots.fileFor(shotId);
+    } else {
+      const c = recentShot();
+      if (!c || c.state !== 'captured') return json(res, 400, { ok: false, error: 'no_captured_shot' });
+      usedId = c.shot_id; file = snapshots.fileFor(c.shot_id);
+    }
+    if (!file || !fs.existsSync(file)) return json(res, 404, { ok: false, error: 'shot_file_missing' });
+    const r = await targetInfer.infer({ imagePath: file });
+    return json(res, 200, Object.assign({ ok: true, shot_id: usedId }, r));
+  }
+
   if (p === '/api/cam' && req.method === 'POST') {
     const body = await readJsonBody(req);
 
@@ -4956,6 +4995,12 @@ async function handleRequest(req, res) {
     const session = clarifyKey(body.session_id);
     if (!text) return json(res, 400, { error: 'empty text' });
     if (text.length > 200) return json(res, 400, { error: 'text too long (max 200)' });
+
+    /* 第 13 周：离线模式 → 本地规则基础反馈（不依赖 LLM/外网） */
+    if (capabilities.isOffline()) {
+      const li = localIntent(text, state);
+      return json(res, 200, { ok: true, engine: 'local_rules', offline: true, intent: li.tool, reply: li.reply, text });
+    }
 
     /* 迟到结果（第 6 周）：这次链路已经被用户取消。
      * 丢弃并留证据 —— 回 200 会让页面以为任务成功，回 4xx 又像「指令写错了」，
