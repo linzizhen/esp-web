@@ -1,0 +1,75 @@
+{
+  "generated_at": "2026-11-30T01:06:47.832Z",
+  "scenario": "画面不可用 → 主动询问 → 忽略 → 冷却 → 确认重拍",
+  "run_location": {
+    "capture": "板端 OV2640（模拟帧）",
+    "usability_metrics": "本机 python",
+    "model": "云端（默认关闭）",
+    "ask": "本机服务端 + 浏览器"
+  },
+  "timeline": [
+    {
+      "t": "2026-11-30T01:06:46.124Z",
+      "step": "instance_ready",
+      "port": 8180
+    },
+    {
+      "t": "2026-11-30T01:06:46.336Z",
+      "step": "capture_1",
+      "shot_id": "shot-20261130-090646-126-0000",
+      "bytes": 3716
+    },
+    {
+      "t": "2026-11-30T01:06:46.398Z",
+      "step": "infer_1",
+      "inference_id": "vis-20261130-090646-338-f889",
+      "usability": "blurred",
+      "outcome": "blocked",
+      "ask": "ask-20261130-090646-398-72d8",
+      "ask_reason": "created"
+    },
+    {
+      "t": "2026-11-30T01:06:46.399Z",
+      "step": "respond_ignore",
+      "ask_id": "ask-20261130-090646-398-72d8",
+      "state": "ignored"
+    },
+    {
+      "t": "2026-11-30T01:06:46.662Z",
+      "step": "infer_during_cooldown",
+      "ask": null,
+      "ask_reason": "cooldown",
+      "cooldown": {
+        "active": true,
+        "until": 1796000807199
+      }
+    },
+    {
+      "t": "2026-11-30T01:06:47.831Z",
+      "step": "infer_after_cooldown",
+      "ask": "ask-20261130-090647-831-007a",
+      "usability": "blurred"
+    },
+    {
+      "t": "2026-11-30T01:06:47.832Z",
+      "step": "respond_confirm",
+      "ask_id": "ask-20261130-090647-831-007a",
+      "state": "confirmed"
+    },
+    {
+      "t": "2026-11-30T01:06:47.832Z",
+      "step": "ask_records",
+      "count": 2,
+      "states": [
+        "ignored",
+        "confirmed"
+      ]
+    }
+  ],
+  "issues": {
+    "model": [],
+    "device": [],
+    "interaction": []
+  },
+  "issues_summary": "未发现 model/device/interaction 类问题"
+}

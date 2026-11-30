@@ -26,6 +26,8 @@ const { createSnapshotStore, assessFrame } = require('./lib/snapshot-store.js');
 /* 第 8 周：视觉推理核心逻辑（保底本地判定 + 模型场景分类 + 三对应记录）。
  * 纯逻辑、可注入 measure/client，单测见 test/vision-infer-test.js。 */
 const { createVisionInfer } = require('./lib/vision-infer.js');
+/* 第 9 周：视觉事件触发的主动询问（状态机 + 冷却）。 */
+const { createVisionAsk } = require('./lib/vision-ask.js');
 /* 本机离线识别有两条实现，都不联网、不上传，录音不出这台电脑：
  *   1) Vosk small-cn（首选）：Kaldi 系 DNN 模型，对远场/带噪的板载录音明显更稳
  *      实测同一段录音 Vosk 听出「喂喂喂听得到吗…」，Windows 自带只能扒出碎片。
@@ -2022,6 +2024,20 @@ const vision = createVisionInfer({
   thresholds: VISION_THRESHOLDS,
   measureMetrics: visionMeasure,
   modelClient: visionModelClient,
+});
+
+/* 第 9 周：主动询问状态机（纯本地交互，不上传任何数据） */
+const VISION_ASK_ENABLED = String(
+  process.env.VISION_ASK_ENABLED != null ? process.env.VISION_ASK_ENABLED
+    : (config.visionAskEnabled != null ? config.visionAskEnabled : true)
+).toLowerCase() !== 'false';
+const VISION_ASK_COOLDOWN_MS = Number(process.env.VISION_ASK_COOLDOWN_MS || config.visionAskCooldownMs || 60000);
+const VISION_ASK_TIMEOUT_MS = Number(process.env.VISION_ASK_TIMEOUT_MS || config.visionAskTimeoutMs || 30000);
+const visionAsk = createVisionAsk({
+  enabled: VISION_ASK_ENABLED,
+  cooldownMs: VISION_ASK_COOLDOWN_MS,
+  timeoutMs: VISION_ASK_TIMEOUT_MS,
+  recordsFile: path.join(VISION_DIR, 'asks.ndjson'),
 });
 
 /* 密钥脱敏：只回前 3 + 后 4 位，任何接口不得返回完整 key */
@@ -4294,6 +4310,9 @@ async function handleRequest(req, res) {
       ok: true,
       endpoint_configured: !!(VISION_ENDPOINT && VISION_API_KEY),
       endpoint_host: visionEndpointHost(),
+      ask_enabled: VISION_ASK_ENABLED,
+      ask_cooldown_ms: VISION_ASK_COOLDOWN_MS,
+      ask_timeout_ms: VISION_ASK_TIMEOUT_MS,
     }, vision.config()));
   }
   if (p === '/api/vision/records' && req.method === 'GET') {
@@ -4321,15 +4340,52 @@ async function handleRequest(req, res) {
     const rec = await vision.infer({ shotId, trigger: trig, imagePath: file, imageB64 });
     // 只有真正的模型/解析错误才算接口失败；cloud_disabled / blocked / low_score 都是如实结果
     const hardFail = rec.outcome === 'model_unavailable' || rec.outcome === 'parse_failed';
-    return json(res, hardFail ? 502 : 200, { ok: !hardFail, record: rec });
+    /* 第 9 周：不可用/可疑画面 → 主动询问（同一 inference 去重、冷却内不再问） */
+    const askOut = visionAsk.maybeCreate(rec);
+    return json(res, hardFail ? 502 : 200, {
+      ok: !hardFail,
+      record: rec,
+      ask: askOut.ask || null,
+      ask_reason: askOut.reason || null,
+      cooldown: askOut.cooldown || visionAsk.cooldown(),
+    });
   }
+  if (p === '/api/vision/ask' && req.method === 'GET') {
+    visionAsk.sweep();
+    return json(res, 200, { ok: true, ask: visionAsk.current(), cooldown: visionAsk.cooldown() });
+  }
+  if (p === '/api/vision/asks' && req.method === 'GET') {
+    visionAsk.sweep();
+    return json(res, 200, { ok: true, asks: visionAsk.list() });
+  }
+  if (p === '/api/vision/ask/respond' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const r = visionAsk.respond(String(body.ask_id || '').trim(), body.decision, body.via);
+    return json(res, r.ok ? 200 : 400, r);
+  }
+  if (p === '/api/vision/ask/voice' && req.method === 'POST') {
+    const body = await readJsonBody(req);
+    const text = String(body.text || '');
+    const cur = visionAsk.current();
+    if (!cur) return json(res, 200, { ok: true, acted: false, reason: 'no_pending' });
+    const t = text.replace(/\s+/g, '');
+    let decision = null;
+    if (/(重拍|再拍|拍一张|重新拍|再来一张)/.test(t)) decision = 'confirm';
+    else if (/(不用|不要|算了|忽略|取消)/.test(t)) decision = 'ignore';
+    if (!decision) return json(res, 200, { ok: true, acted: false, reason: 'no_keyword' });
+    const r = visionAsk.respond(cur.ask_id, decision, 'voice');
+    return json(res, 200, Object.assign({ ok: true, acted: true, text }, r));
+  }
+
   if (p === '/api/vision/correct' && req.method === 'POST') {
     const body = await readJsonBody(req);
     const id = String(body.inference_id || '').trim();
     if (!id) return json(res, 400, { ok: false, error: 'inference_id_required' });
     const r = vision.correct(id, { human_label: body.human_label, human_scene: body.human_scene, note: body.note });
     if (!r.ok) return json(res, r.error === 'not_found' ? 404 : 400, r);
-    return json(res, 200, r);
+    /* 人工纠正「其实可用」→ 解除该推理对应的主动询问，避免再打扰 */
+    const resolved = visionAsk.resolveByCorrection(id);
+    return json(res, 200, Object.assign({}, r, { ask_resolved: resolved.resolved }));
   }
 
   if (p === '/api/cam' && req.method === 'POST') {

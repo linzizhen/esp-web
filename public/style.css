@@ -1024,3 +1024,19 @@ select.inp { cursor: pointer; font-family: var(--sans); }
   .vis-grid { grid-template-columns: 1fr; }
   .vis-rec-list { max-height: 200px; }
 }
+
+/* ============ 第 9 周：主动询问横幅（最高优先级） ============ */
+.ask-banner {
+  grid-column: 1 / -1;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+  padding: 12px 16px; border: 1px solid var(--accent-line);
+  border-left: 4px solid var(--accent); border-radius: var(--r-sm);
+  background: var(--accent-wash); color: var(--ink);
+}
+.ask-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 260px; }
+.ask-title { font-size: 15px; font-weight: 600; color: var(--accent-ink); }
+.ask-reason { font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.ask-actions { display: flex; gap: 8px; flex: none; }
+.ask-note { flex-basis: 100%; font-size: 12px; color: var(--dim); line-height: 1.5; }
+.btn-sm { padding: 5px 12px; font-size: 13px; }
+@media (max-width: 640px) { .ask-actions { width: 100%; } }
