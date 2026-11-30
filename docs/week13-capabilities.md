@@ -72,7 +72,7 @@
 
 - **真实网络探测已启用**：`config.json` `networkProbeEnabled=true`，`/api/capabilities` 返回 `probed=true / cloudReachable=true / cloudAvail=3`（探测 `open.bigmodel.cn`）。
 - **capture_end_ms 补齐（第 6 周）**：固件上报 `capture_end_ms/sent_ms/boot_id`，服务端 `/api/voice/state` 实测 `capture_end_ms=31477、sent_ms=31490、boot_id=bt-005eee5c`。字段缺口闭合；统计口径升级（前端按该字段聚合）列为后续小项。
-- **实体应答键（第 9 周）**：固件「非求助键短按」发送 `event:answer_ask`，服务端应答当前主动询问；固件已烧录。**需手动按一下非求助键做最终真机复验**（无法远程按键）。
+- **实体应答键（第 9 周）**：固件「非求助键短按」发送 `event:answer_ask`，服务端应答当前主动询问；固件已烧录，**真机复验通过**（`device_answer detail=responded`，ask `state=confirmed via=device`）。
 - 固件构建/烧录：ESP-IDF v5.4.4，`idf.py build` 成功、`idf.py -p COM4 flash` 成功（hash 校验通过）。
 - 测试：**59 个测试文件 / 1605 项断言全绿**。
 

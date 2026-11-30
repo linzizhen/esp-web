@@ -193,7 +193,7 @@ imu-monitor/
 | 事件触发 / 反馈优先级 / 询问条件 | ✅ | 触发集 usability∈{blocked,overexposed,blurred} 或 outcome=low_score；横幅 role=alert 且位于摄像头卡之前（最高优先级） |
 | 接入原有任务状态 | ✅ | ask 绑定 inference_id/shot_id；确认→第 7 周 shot；纠正→第 8 周 correct 解除 |
 | 确认 / 忽略 / 冷却 | ✅ | 状态机 pending→confirmed/ignored/timeout；忽略/超时进入冷却（默认 60s） |
-| 语音 / 视觉 / 实体协同 | ✅ | UI 两按钮 + `/api/vision/ask/voice` 语音口令；**实体应答键已新增**（非求助键短按，固件 2026-11-30 已烧录；需手动按键复验） |
+| 语音 / 视觉 / 实体协同 | ✅ | UI 两按钮 + `/api/vision/ask/voice` 语音口令；**实体应答键已新增并真机复验通过**（非求助键短按→`answer_ask`；`device_answer responded`，ask `confirmed via=device`） |
 | 完整任务测试 + 问题归因 | ✅ | `test/manual/week9-task-run.js` → `docs/week9-task-run-record.json`（model/device/interaction 三类均无问题） |
 | 当堂①：误判能纠正 | ✅ | correct 后 ask_resolved=true、pending 清空 |
 | 当堂②：拒绝后不反复打扰 | ✅ | 忽略后冷却内再推理 → ask_reason=cooldown、无新询问 |
