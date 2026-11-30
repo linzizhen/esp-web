@@ -155,6 +155,9 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
 │   ├── week14-sync.md                          # 第 14 周：离线/恢复完成记录（双重状态、补传、队列满）
 │   ├── week15-integration.md                   # 第 15 周：系统联调（重复/迟到/过期、异常序列、剩余问题）
 │   ├── week15-anomaly-record.json              # 第 15 周：确定性异常序列测试记录
+│   ├── week16-ux-eval.md                       # 第 16 周：体验评估（任务/观察/指标/两轮对照/局限）
+│   ├── week16-observation-template.json        # 第 16 周：真人观察记录模板（空，不补造）
+│   ├── week16-task-round2-record.json          # 第 16 周：第 2 轮系统任务运行记录（system_rehearsal）
 │   ├── week3-flash-evidence.txt                # 第 3 周烧录留存证据（整理版）
 │   ├── code-issues-review.md                   # 代码问题评审记录（含历次复查与更正）
 │   ├── course-weeks-review.md                  # 课程周次对照检查
@@ -260,6 +263,7 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
     ├── sync-api-test.js                        # 第 14 周：/api/sync* + 回环模拟远端 + 断网注入
     ├── sync-ui-test.js                         # 第 14 周：前端契约（同步页、双状态、补传、丢弃告警）
     ├── week15-integration-test.js              # 第 15 周：系统联调异常序列（重复/取消/过期/服务不可用/乱序）
+    ├── week16-metrics-test.js                  # 第 16 周：体验指标计算器单测（仅公式；synthetic 夹具）
     ├── command-ack-test.js                     # 第 5 周：命令 ack 五态区分
     ├── diag-hygiene-test.js                    # 诊断口径：日志行不计入无效行、设备路径不被 WiFi 冒充
     ├── firmware-wifi-skip-test.js              # 固件：WiFi 未连不刷屏、upload_skip、断线指数退避
@@ -865,7 +869,7 @@ node test/command-ack-test.js     # 95 项：命令 ack 通道（accepted/busy/t
 
 ### 跑测试
 
-全套 **63 个测试文件、1664 项断言**，一条命令：
+全套 **64 个测试文件、1674 项断言**，一条命令：
 
 ```bash
 npm test

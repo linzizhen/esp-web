@@ -1,4 +1,4 @@
-# 十五周课程目标核对报告
+# 十六周课程目标核对报告
 
 > 核对日期：2026-11-27（第 6、7 周为当次补核）　项目：ESP32-S3-EYE 三轴 IMU 监控平台（`imu-monitor`）
 > 核对方式：代码审查（server.js / 固件 main.c / 前端）+ 测试套件实跑（1602 项断言全过）+ 实物验证记录
@@ -289,11 +289,25 @@ imu-monitor/
 
 **★ 实测**：8 例异常序列全通过（帧/help 去重、取消迟到不复活、命令 expired/cancelled 不发送、服务不可用明确原因、乱序观测标 stale）。**无 VPS/双链路，相关项标注待补，不宣称 4G。**
 
+### 第 16 周：用任务与运行数据检验体验 —— ✅ 已完成（系统运行数据；真人同伴测试待开展）
+
+| 要求 | 状态 | 证据 |
+|---|---|---|
+| 测试任务与观察记录 | ✅ | T1–T4 任务 + observation-template.json |
+| 指标计算 | ✅ | scripts/week16-metrics.js（完成率/理解率/误触发/恢复率/等待） |
+| 两轮可比较原始记录 | ✅（系统演练） | week9 round1 8 步1708ms vs week16 round2 8 步1753ms，issues 0/0 |
+| 保留失败与样本数 | ✅ | 工具保留失败；0 样本输出 NO_SAMPLE，不计算/不外推 |
+| 满意评价不替代成功证据 | ✅ | 文档明确纪律 |
+| 不将同伴结论外推 | ✅ | 0 名受试者，明确不外推儿童/老人 |
+| 问题—证据—修改建议表 | ✅ | week16-ux-eval.md 第六节 |
+
+**★ 说明**：本轮**无真实受试者**，故只交付测试方案/记录模板/指标工具 + 两轮**系统运行**记录；真人同伴测试如实标「待开展」，不补造参与者或数据。
+
 ---
 
 ## 三、测试与文档覆盖
 
-- **测试**：63 个测试文件 1664 项断言全过（含 `vision-infer-test.js` 50、`vision-api-test.js` 30、`vision-ui-contract-test.js` 33、`vision-ask-test.js` 31、`vision-ask-api-test.js` 21、`vision-ask-ui-test.js` 19、`source-status-test.js` 18、`sources-api-test.js` 20、`sources-ui-test.js` 21、`context-engine-test.js` 27、`context-api-test.js` 16、`context-ui-test.js` 19、`preferences-test.js` 20、`preferences-api-test.js` 19、`preferences-ui-test.js` 23、`capabilities-test.js` 14、`target-infer-test.js` 7、`capabilities-api-test.js` 16、`capabilities-ui-test.js` 19、`outbox-test.js` 19、`sync-api-test.js` 12、`sync-ui-test.js` 18、`week15-integration-test.js` 8、`voice-test.js` 112、`command-ack-test.js` 95、`snapshot-store-test.js` 81、`snapshot-test.js` 74、`voice-hero-contract-test.js` 68、`voice-cancel-test.js` 63、`voice-asr-test.js` 50、`voice-asr-fallback-test.js` 47、`nl-config-test.js` 44、`nl-test.js` 37、`cam-ack-contract-test.js` 36、`voice-vosk-asr-test.js` 30、`voice-longpress-test.js` 26、`help-test.js` 26、`voice-layout-contract-test.js` 25、`voice-mic-preflight-test.js` 24、`firmware-upload-queue-test.js` 24、`handleline-guard-test.js` 23、`voice-serial-upload-test.js` 23、`voice-local-asr-test.js` 23、`voice-link-contract-test.js` 22、`firmware-keepalive-test.js` 20、`help-persist-test.js` 17、`firmware-wifi-skip-test.js` 16、`diag-hygiene-test.js` 13、`firmware-ntp-resync-test.js` 11、`cam-config-contract-test.js` 10、`isolation-contract-test.js` 10、`voice-stale-test.js` 9、`theme-contract-test.js` 6），入口 `npm test`（编排器 `test/run-all.js`）。**所有**测试都自建隔离实例（端口 `8090-8099` + 独立 `DATA_DIR`），`e2e` 也不例外：直接 `node test/e2e-test.js` 默认起隔离实例，只有显式 `E2E_PORT=8080` / `--production` 才连生产。测试纪律见 §5.6（隔离实例防真实设备污染）。需开发板在线的真机测试不进编排器：`voice-hil.js` / `probe-voice-stop.js` / `fps-baseline-test.js`（帧率基线回归，相邻帧间隔中位数 > 250 ms 即失败，只读 `GET /api/state`，无设备时明确「跳过 ≠ 通过」） / `firmware-backoff-test.js`（要求服务端停着） / `vision-live-check.js`（第 8 周：真实板载快照 + 真实 glm-4v-flash 受控验证，需联网 + Key） / `week9-task-run.js`（第 9 周：完整任务时间线原始记录）。
+- **测试**：64 个测试文件 1674 项断言全过（含 `vision-infer-test.js` 50、`vision-api-test.js` 30、`vision-ui-contract-test.js` 33、`vision-ask-test.js` 31、`vision-ask-api-test.js` 21、`vision-ask-ui-test.js` 19、`source-status-test.js` 18、`sources-api-test.js` 20、`sources-ui-test.js` 21、`context-engine-test.js` 27、`context-api-test.js` 16、`context-ui-test.js` 19、`preferences-test.js` 20、`preferences-api-test.js` 19、`preferences-ui-test.js` 23、`capabilities-test.js` 14、`target-infer-test.js` 7、`capabilities-api-test.js` 16、`capabilities-ui-test.js` 19、`outbox-test.js` 19、`sync-api-test.js` 12、`sync-ui-test.js` 18、`week15-integration-test.js` 8、`week16-metrics-test.js` 10、`voice-test.js` 112、`command-ack-test.js` 95、`snapshot-store-test.js` 81、`snapshot-test.js` 74、`voice-hero-contract-test.js` 68、`voice-cancel-test.js` 63、`voice-asr-test.js` 50、`voice-asr-fallback-test.js` 47、`nl-config-test.js` 44、`nl-test.js` 37、`cam-ack-contract-test.js` 36、`voice-vosk-asr-test.js` 30、`voice-longpress-test.js` 26、`help-test.js` 26、`voice-layout-contract-test.js` 25、`voice-mic-preflight-test.js` 24、`firmware-upload-queue-test.js` 24、`handleline-guard-test.js` 23、`voice-serial-upload-test.js` 23、`voice-local-asr-test.js` 23、`voice-link-contract-test.js` 22、`firmware-keepalive-test.js` 20、`help-persist-test.js` 17、`firmware-wifi-skip-test.js` 16、`diag-hygiene-test.js` 13、`firmware-ntp-resync-test.js` 11、`cam-config-contract-test.js` 10、`isolation-contract-test.js` 10、`voice-stale-test.js` 9、`theme-contract-test.js` 6），入口 `npm test`（编排器 `test/run-all.js`）。**所有**测试都自建隔离实例（端口 `8090-8099` + 独立 `DATA_DIR`），`e2e` 也不例外：直接 `node test/e2e-test.js` 默认起隔离实例，只有显式 `E2E_PORT=8080` / `--production` 才连生产。测试纪律见 §5.6（隔离实例防真实设备污染）。需开发板在线的真机测试不进编排器：`voice-hil.js` / `probe-voice-stop.js` / `fps-baseline-test.js`（帧率基线回归，相邻帧间隔中位数 > 250 ms 即失败，只读 `GET /api/state`，无设备时明确「跳过 ≠ 通过」） / `firmware-backoff-test.js`（要求服务端停着） / `vision-live-check.js`（第 8 周：真实板载快照 + 真实 glm-4v-flash 受控验证，需联网 + Key） / `week9-task-run.js`（第 9 周：完整任务时间线原始记录）。
 - **文档**：`week1-sensing-web.md`、`week2-remote-collect.md`、`week3-button-feedback.md`、`week4-nl-assistant.md`、`week4-test-guide.md`、`week5-voice.md`、`week6-voice.md`、`week7-snapshot.md`、`week7-snapshot-design.md`、`vps-deploy.md`、`project-structure.md`、`git-flow.md`、`code-issues-review.md`、`fps-degradation-forensics.md` + 截图（`docs/assets/`）。
 
 ---
@@ -378,8 +392,9 @@ imu-monitor/
 | 第 13 周 | ✅ 已完成（运行位置清单/本地联网能力表/离线降级；目标端推理为近端边缘验证，目标设备验收待补） |
 | 第 14 周 | ✅ 已完成（outbox 五态/本地已保存≠远端已接收/补传 backfill/队列满告警/命令超期；回环模拟远端+状态注入） |
 | 第 15 周 | ✅ 已完成（系统联调：帧/help/询问去重、取消迟到不复活、命令过期/取消不发送、服务不可用定位；8 例异常序列全过） |
+| 第 16 周 | ⚠ 部分完成（测试方案/模板/指标工具 + 两轮系统运行记录已交付；真人同伴测试因无受试者待开展，不补造数据） |
 
-十五周课程目标在软件层面**全部达成**（第 13 目标端真实推理、第 14/15 周 VPS/双链路相关项，已如实标注为待补/模拟）。
+十六周课程目标在软件层面基本达成；第 16 周真人形成性测试与第 13/14/15 周 VPS/双链路相关项，已如实标注为待开展/待补。
 
 ### 5.1 仍需用户/后续补齐的一项
 

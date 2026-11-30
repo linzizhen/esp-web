@@ -22,7 +22,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const DATA_DIR = path.join(__dirname, '..', `.test-data-w9run-${process.pid}`);
 const CFG_FIX = path.join(__dirname, '..', '.test-config.json');
 const NOISE = fs.readFileSync(path.join(__dirname, '..', '.fixture-noise.jpg'));
-const OUT = path.join(ROOT, 'docs', 'week9-task-run-record.json');
+const OUT = path.resolve(process.env.WEEK_TASK_OUT || path.join(ROOT, 'docs', 'week9-task-run-record.json'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function req(port, method, p, body) {
@@ -96,6 +96,8 @@ async function capture(port) {
 
     const result = {
       generated_at: new Date().toISOString(),
+      round: process.env.WEEK_TASK_ROUND || 'week9-system',
+      participant_type: 'system_rehearsal（系统演练，非真人受试者）',
       scenario: '画面不可用 → 主动询问 → 忽略 → 冷却 → 确认重拍',
       run_location: { capture: '板端 OV2640（模拟帧）', usability_metrics: '本机 python', model: '云端（默认关闭）', ask: '本机服务端 + 浏览器' },
       timeline,
