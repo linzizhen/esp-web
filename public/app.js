@@ -1640,6 +1640,8 @@ async function loadVisionRecords() {
     const j = await (await fetch('/api/vision/records')).json();
     VIS.records = j.records || [];
     renderVisionList();
+    // 加载时若还没有「本次」结果，用最近一条回填结果卡，避免卡片空着（仅展示，不改状态）
+    if (!VIS.last && VIS.records.length) renderVisionRecord(VIS.records[VIS.records.length - 1]);
   } catch (_) { /* 忽略 */ }
 }
 
