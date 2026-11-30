@@ -143,6 +143,8 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
 │   ├── week9-proactive-ask-design.md           # 第 9 周：主动询问的设计规格（先设计后实现）
 │   ├── week9-proactive-ask.md                  # 第 9 周：主动询问完成记录与残余风险
 │   ├── week9-task-run-record.json              # 第 9 周：完整任务测试原始记录（时间线 + 问题归因）
+│   ├── week10-sources-design.md                # 第 10 周：多源状态设计规格（先设计后实现）
+│   ├── week10-sources.md                       # 第 10 周：多源状态完成记录（观测 vs 当前、年龄、no_fix、不造位置）
 │   ├── week3-flash-evidence.txt                # 第 3 周烧录留存证据（整理版）
 │   ├── code-issues-review.md                   # 代码问题评审记录（含历次复查与更正）
 │   ├── course-weeks-review.md                  # 课程周次对照检查
@@ -231,6 +233,9 @@ imu-monitor/                    # ← 本项目即一个自包含文件夹，所
     ├── vision-ask-test.js                      # 第 9 周：主动询问状态机（触发/去重/冷却/超时/确认/忽略/纠正解除）
     ├── vision-ask-api-test.js                  # 第 9 周：询问接口（隔离实例、冷却不打扰、语音口令、纠正解除）
     ├── vision-ask-ui-test.js                   # 第 9 周：前端契约（横幅最高优先级、两按钮、语音接线）
+    ├── source-status-test.js                   # 第 10 周：多源状态机（五态/双时间/陈旧/no_fix/last_fix）
+    ├── sources-api-test.js                     # 第 10 周：多源接口（隔离实例、补传按观测时间、no_fix、注入限制）
+    ├── sources-ui-test.js                      # 第 10 周：前端契约（多源页、年龄、对比提示、不造坐标）
     ├── command-ack-test.js                     # 第 5 周：命令 ack 五态区分
     ├── diag-hygiene-test.js                    # 诊断口径：日志行不计入无效行、设备路径不被 WiFi 冒充
     ├── firmware-wifi-skip-test.js              # 固件：WiFi 未连不刷屏、upload_skip、断线指数退避
@@ -836,7 +841,7 @@ node test/command-ack-test.js     # 95 项：命令 ack 通道（accepted/busy/t
 
 ### 跑测试
 
-全套 **46 个测试文件、1366 项断言**，一条命令：
+全套 **49 个测试文件、1425 项断言**，一条命令：
 
 ```bash
 npm test
