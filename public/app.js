@@ -3320,31 +3320,17 @@ if (els.btnVoiceUseText) {
 // ---------------------------------------------------------------- 分页路由
 // 单页应用 + hash 路由：地址栏 #live / #collect / #records，刷新不丢页面。
 const PAGES = ['live', 'collect', 'help', 'cam', 'sources', 'context', 'prefs', 'caps', 'sync', 'records', 'ask', 'voice'];
-/* 导航渐变：只有该侧确实还有内容时才渐隐（滚到末尾时最后一项保持完整可见）。 */
-function updateNavFade() {
-  const nav = document.getElementById('pageNav');
-  if (!nav) return;
-  const max = nav.scrollWidth - nav.clientWidth;
-  nav.classList.toggle('fade-left', nav.scrollLeft > 2);
-  nav.classList.toggle('fade-right', max > 2 && nav.scrollLeft < max - 2);
-}
-const pageNavEl = document.getElementById('pageNav');
-if (pageNavEl) { pageNavEl.addEventListener('scroll', updateNavFade, { passive: true }); window.addEventListener('resize', updateNavFade); updateNavFade(); }
-
 function showPage(name) {
   if (!PAGES.includes(name)) name = 'live';
   S.page = name;
   document.querySelectorAll('.page').forEach((el) => el.classList.toggle('on', el.dataset.page === name));
   document.querySelectorAll('.pagetab').forEach((el) => el.classList.toggle('on', el.dataset.page === name));
-  // 导航可横向滑动：把当前标签完整滚入视野（直接算 scrollLeft，不依赖平滑滚动时序）
+  // 导航可横向滑动：把当前标签滚入视野（切换页面/深链直达时都不会“看不见选中项”）
   const activeTab = document.querySelector('.pagetab.on');
-  const navEl = activeTab && activeTab.parentElement;
-  if (activeTab && navEl && navEl.scrollWidth > navEl.clientWidth) {
-    const left = activeTab.offsetLeft, right = left + activeTab.offsetWidth;
-    if (left < navEl.scrollLeft) navEl.scrollLeft = Math.max(0, left - 8);
-    else if (right > navEl.scrollLeft + navEl.clientWidth) navEl.scrollLeft = right - navEl.clientWidth + 8;
+  if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+    // 只在选中项确实不在视野内时才滚动：居中对齐会把第一个标签顶出左边，反而更难找。
+    try { activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) { activeTab.scrollIntoView(); }
   }
-  updateNavFade();
 
   // 离开摄像头页时主动断开 MJPEG。
   // 否则 <img src="/api/cam.mjpg"> 会一直保持连接，浏览器在后台以推流帧率
