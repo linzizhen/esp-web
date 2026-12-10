@@ -320,12 +320,28 @@ body {
 .banner-body p { margin: 2px 0 0; color: var(--ink-2); font-size: 12.5px; }
 
 /* ---------------- 分页导航 ---------------- */
+/* 12 个页面放不下一行：改为单行横向滑动（隐藏滚动条 + 边缘渐隐提示还有更多）。
+ * 桌面端可用触控板/Shift+滚轮/拖动滚动；键盘 Tab 到不可见标签时浏览器会自动滚入视野。 */
 .pagenav {
   display: flex; gap: 0; margin: 0 0 var(--s4);
   border-bottom: 1px solid var(--line);
-  overflow-x: auto; scrollbar-width: none;
+  position: relative;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-left: 8px;
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
 }
 .pagenav::-webkit-scrollbar { display: none; }
+/* 选中下划线用绝对定位贴到导航底部：nav 是滚动容器，标签自身的 border-bottom
+ * 会随内容滚走/被裁切，导致「当前页」指示器看不见。 */
+.pagetab::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 2px;
+  background: transparent; border-radius: 2px; transition: background .2s ease;
+}
+.pagetab.on::after { background: var(--accent); }
 .pagetab {
   position: relative;
   display: inline-flex; align-items: center; gap: 7px;
@@ -333,6 +349,7 @@ body {
   font-size: 13.5px; color: var(--dim); text-decoration: none; cursor: pointer;
   border-bottom: 2px solid transparent;
   transition: color .2s ease, border-color .2s ease;
+  flex: 0 0 auto;
 }
 .pagetab svg { width: 15px; height: 15px; opacity: .7; transition: opacity .2s ease; }
 .pagetab:hover { color: var(--ink); }

@@ -3325,6 +3325,12 @@ function showPage(name) {
   S.page = name;
   document.querySelectorAll('.page').forEach((el) => el.classList.toggle('on', el.dataset.page === name));
   document.querySelectorAll('.pagetab').forEach((el) => el.classList.toggle('on', el.dataset.page === name));
+  // 导航可横向滑动：把当前标签滚入视野（切换页面/深链直达时都不会“看不见选中项”）
+  const activeTab = document.querySelector('.pagetab.on');
+  if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+    // 只在选中项确实不在视野内时才滚动：居中对齐会把第一个标签顶出左边，反而更难找。
+    try { activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (_) { activeTab.scrollIntoView(); }
+  }
 
   // 离开摄像头页时主动断开 MJPEG。
   // 否则 <img src="/api/cam.mjpg"> 会一直保持连接，浏览器在后台以推流帧率
