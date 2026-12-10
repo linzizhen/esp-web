@@ -24,7 +24,10 @@ const post = (p, obj) => req({ host: '127.0.0.1', port: PORT, path: p, method: '
 
 (async () => {
   const srv = spawn('node', ['server.js'], { cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', CONFIG_PATH: path.join(ROOT, 'test', '.test-config.json'), DATA_DIR, NL_CONFIG_PATH: __dirname + '/.test-nl-local-absent.json', NL_ENDPOINT: '', NL_API_KEY: ''}), stdio: 'ignore' });
-  await sleep(1200);
+  for (let i = 0, ready = false; i < 100 && !ready; i++) {
+    try { const r = await req({ host: '127.0.0.1', port: PORT, path: '/api/state', method: 'GET' }); ready = r.status === 200; } catch (_) {}
+    if (!ready) await sleep(200);
+  }
   try {
     // 设置本组期望标识
     await post('/api/config', { expectedDeviceId: 'S3EYE-GROUP01' });

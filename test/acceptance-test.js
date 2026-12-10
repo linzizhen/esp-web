@@ -26,7 +26,11 @@ function req(opts, body) {
   if (fs.existsSync(ndjson)) fs.unlinkSync(ndjson);
 
   const srv = spawn('node', ['server.js'], { cwd: ROOT, env: Object.assign({}, process.env, { PORT: String(PORT), HOST: '127.0.0.1', CONFIG_PATH: require('node:path').join(__dirname, '.test-config.json'), DATA_DIR: TEST_DATA , NL_CONFIG_PATH: __dirname + '/.test-nl-local-absent.json', NL_ENDPOINT: '', NL_API_KEY: ''}), stdio: 'ignore' });
-  await sleep(1200);
+  // 轮询就绪（最多 20s），替代固定 1.2s 等待：慢机不再偶发失败，快机立即继续
+  for (let i = 0, ready = false; i < 100 && !ready; i++) {
+    try { const r = await req({ host: '127.0.0.1', port: PORT, path: '/api/state', method: 'GET' }); ready = r.status === 200; } catch (_) {}
+    if (!ready) await sleep(200);
+  }
 
   try {
     // 先建立 WebSocket（前端同源实时通道），再发数据，才能收到 sample 推送
