@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+/** 第 10 周「多源」页前端契约之后的导航可用性契约：可滑动导航（读源码/HTML/CSS，不起服务） */
+'use strict';
+const fs = require('node:fs'); const path = require('node:path');
+const ROOT = path.join(__dirname, '..');
+const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+const css = fs.readFileSync(path.join(ROOT, 'public', 'style.css'), 'utf8');
+let pass = 0, fail = 0; const ok = (c, m, e = '') => { if (c) { pass++; console.log('  ✓', m + (e ? '  -> ' + e : '')); } else { fail++; console.error('  ✗', m + (e ? '  -> ' + e : '')); } };
+const navBlock = (css.match(/\.pagenav \{[^}]*\}/) || [''])[0];
+const tabBlock = (css.match(/\.pagetab \{[^}]*\}/) || [''])[0];
+console.log('\n— ① 导航可横向滑动 —');
+ok(/overflow-x:\s*auto/.test(navBlock), '图 .pagenav 为 overflow-x:auto');
+ok(/\.pagenav::-webkit-scrollbar\s*\{[^}]*display:\s*none/.test(css), '隐藏滚动条');
+ok(/mask-image/.test(navBlock) || /-webkit-mask-image/.test(navBlock), '边缘渐隐提示还有更多');
+ok(/flex:\s*0 0 auto/.test(tabBlock), '标签不被压缩（flex 0 0 auto）');
+ok(/white-space:\s*nowrap/.test(tabBlock), '标签文字不换行');
+ok(/position:\s*relative/.test(navBlock), '导航容器定位（供指示器绝对定位）');
+ok(/\.pagetab::after/.test(css) && /\.pagetab\.on::after\s*\{[^}]*background/.test(css), '选中下划线用伪元素固定在导航底部');
+console.log('\n— ② 选中项自动滚入视野 —');
+ok(/scrollIntoView/.test(app), 'showPage 调用 scrollIntoView 滚动到当前标签');
+console.log('\n— ③ 标签数量与顺序不变（少一个都会丢功能） —');
+const pagesInHtml = [...html.matchAll(/class="pagetab"[^>]*data-page="([a-z]+)"/g)].map((m) => m[1]);
+const pagesInApp = (/const PAGES = \[([^\]]+)\]/.exec(app) || [, ''])[1].split(',').map((s) => s.trim().replace(/'/g, '')).filter(Boolean);
+ok(pagesInHtml.length >= 12, '至少有 12 个标签', String(pagesInHtml.length));
+ok(pagesInHtml.join(',') === pagesInApp.join(','), 'HTML 标签与 PAGES 一致', pagesInHtml.join(','));
+console.log('\n— ④ 版本号已提升（浏览器会拿到新样式/脚本） —');
+const av = Number((/app\.js\?v=(\d+)/.exec(html) || [])[1] || 0); const sv = Number((/style\.css\?v=(\d+)/.exec(html) || [])[1] || 0);
+ok(av >= 60, 'app.js 版本 >= 60', String(av));
+ok(sv >= 25, 'style.css 版本 >= 25', String(sv));
+console.log(`\n结果：${pass} 项通过，${fail} 项失败`);
+process.exit(fail ? 1 : 0);
