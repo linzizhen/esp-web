@@ -331,9 +331,12 @@ body {
   -ms-overflow-style: none;
   overscroll-behavior-x: contain;
   scroll-padding-left: 8px;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
 }
+/* 边缘渐隐只在「那一侧确实还有内容」时出现（由 app.js 切类），
+ * 否则滚到末尾时最后一个标签会被白白淡化、看起来像被截断。 */
+.pagenav.fade-left { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px); mask-image: linear-gradient(to right, transparent 0, #000 18px); }
+.pagenav.fade-right { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to right, #000 calc(100% - 18px), transparent 100%); }
+.pagenav.fade-left.fade-right { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%); }
 .pagenav::-webkit-scrollbar { display: none; }
 /* 选中下划线用绝对定位贴到导航底部：nav 是滚动容器，标签自身的 border-bottom
  * 会随内容滚走/被裁切，导致「当前页」指示器看不见。 */
