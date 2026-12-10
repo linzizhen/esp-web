@@ -5,8 +5,8 @@
 > 下面的逐周叙述手工维护，细节全部链接到 `docs/` 里的周文档。
 
 <!-- AUTO:START -->
-> HEAD：`6cb1ae3`（2026-11-30）
-> 已推进到：**第 16 周**（最新发布标签 `v1.6.5-week16`）
+> HEAD：`573b1a1`（2026-12-10）
+> 已推进到：**第 17 周**（最新发布标签 `v1.7.0-week17`）
 
 | 周 | 发布标签 | 文档 |
 |---|---|---|
@@ -25,7 +25,8 @@
 | 第 13 周 | `v1.5.4-week13`<br>`v1.5.5-week13`<br>`v1.5.6-week13`<br>`v1.5.7-week13` | [week13-capabilities-design.md](week13-capabilities-design.md)<br>[week13-capabilities.md](week13-capabilities.md) |
 | 第 14 周 | `v1.6.0-week14` | [week14-sync-design.md](week14-sync-design.md)<br>[week14-sync.md](week14-sync.md) |
 | 第 15 周 | `v1.6.1-week15` | [week15-integration.md](week15-integration.md) |
-| 第 16 周 | `v1.6.2-week16`<br>`v1.6.3-week16`<br>`v1.6.4-week16`<br>`v1.6.5-week16` | [week16-ux-eval.md](week16-ux-eval.md) |
+| 第 16 周 | `v1.6.2-week16`<br>`v1.6.3-week16`<br>`v1.6.4-week16`<br>`v1.6.5-week16`<br>`v1.6.6-week16`<br>`v1.6.7-week16`<br>`v1.6.8-week16`<br>`v1.6.9-week16` | [week16-ux-eval.md](week16-ux-eval.md) |
+| 第 17 周 | `v1.7.0-week17` | [week17-migration.md](week17-migration.md) |
 <!-- AUTO:END -->
 
 ---
@@ -111,6 +112,15 @@
 - 做了什么：任务 T1–T4、观察模板、指标工具（完成率/理解率/误触发/恢复率）；两轮系统运行记录对照（8 步，issues 0/0）。
 - 未完成：**真人同伴测试待开展**（无受试者，不补造数据；工具 0 样本输出 NO_SAMPLE 且不外推）。
 - 同期工程优化：仓库清理（`v1.6.3`）、旧 records 精简工具（`v1.6.4`）、多源/outbox 性能优化（`v1.6.5`，接口约 75×、内存 −30%、outbox 重启不丢）。
+- v1.6.6–v1.6.9：逐周进度总账、导航改动与**撤销**（导航恢复原样）。
+
+### 第 17 周 · 完成改进与个人项目迁移
+- 文档：[week17-migration.md](week17-migration.md)　发布：`v1.7.0-week17`
+- 做了什么：迁移 `lib/source-status.js` 到 `examples/personal-migration/`（自包含副本），新增 HTTP 输入源与核心用例；在真实接口上实测（motion/network 成功、position 未尝试且不编造坐标）；新增回归测试 10 项；代码解释（输入/状态/输出/失败处理）与前后对照写入文档。
+
+### 第 18 周 · 现场验收与联合复盘
+- 文档：[week18-acceptance.md](week18-acceptance.md)　发布：`v1.7.1-week18`
+- 做了什么：一个正常任务（实时传感 + 多源 + 上下文）与一个失败任务（视觉推理 404 明确报错 + 第 15 周异常序列）现场运行记录；核对真实模型/实体操作/运行位置/数据来源/版本；**未完成能力明确列出**（VPS、纯 WiFi、真机音频、目标端推理、4G、真人测试、云 ASR）；联合复盘与归档索引。
 
 ## 三、跨周遗留（等外部条件，不假装完成）
 
