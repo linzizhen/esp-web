@@ -81,4 +81,4 @@
 
 - 新增：`scripts/week16-metrics.js`、`test/week16-metrics-test.js`（10 项，仅验证公式，夹具标注 synthetic）、
   `docs/week16-observation-template.json`、`docs/week16-task-round2-record.json`。
-- 全套：**65 个测试文件 / 1698 项断言全通过**（实跑）。
+- 全套：**64 个测试文件 / 1686 项断言全通过**（实跑）。
