@@ -29,7 +29,7 @@ const { spawn } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const DATA_DIR = path.join(ROOT, 'test', `.test-data-boardtime-${process.pid}`);
-const PORT = 8160 + (process.pid % 20);
+const PORT = Number(process.env.TEST_PORT_BASE) ? Number(process.env.TEST_PORT_BASE) + 10 : 8160 + (process.pid % 20);
 
 let pass = 0, fail = 0;
 const check = (name, ok, extra = '') => {

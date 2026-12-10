@@ -44,9 +44,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const WebSocket = require('ws');
 
-const PORT = Number(process.env.VOICE_PORT || 8090);
+const PORT = Number(process.env.TEST_PORT_BASE) || Number(process.env.VOICE_PORT || 8090);
 const ROOT = path.join(__dirname, '..');
-const DATA_DIR = path.join(__dirname, '.test-data-voice');
+const DATA_DIR = path.join(__dirname, `.test-data-voice-${process.pid}`);
 const VOICE_DIR = path.join(DATA_DIR, 'voice');
 const EVENTS_FILE = path.join(VOICE_DIR, 'events.ndjson');
 

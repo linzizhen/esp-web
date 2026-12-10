@@ -5,11 +5,11 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-const PORT = 8095;
+const PORT = Number(process.env.TEST_PORT_BASE) || 8095;
 const ROOT = path.join(__dirname, '..');
 /* ★ 隔离 DATA_DIR：本测试注入 S3EYE-GROUP02 / WHATEVER 等合成设备数据，
  * 不隔离会写进真实 data/records.ndjson（2026-10-15 实测污染样本）。 */
-const DATA_DIR = path.join(__dirname, '.test-data');
+const DATA_DIR = path.join(__dirname, '.test-data-verify');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { fail++; console.error('  ✗', m); } };

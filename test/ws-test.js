@@ -13,7 +13,8 @@ const WebSocket = require('ws');
  *   ✗ 停采后保留板端旧时间
  * 红点会指向被测代码而不是测试自身。改为从 8090-8099 里挑当前空闲的端口。
  * 优先级：显式 PORT 环境变量 > 8090 起第一个空闲端口。 */
-const PORT_RANGE = [8090, 8099];
+const _PB = Number(process.env.TEST_PORT_BASE);
+const PORT_RANGE = _PB ? [_PB, _PB + 49] : [8300, 8399];
 function portFree(port) {
   return new Promise((resolve) => {
     const s = net.createServer();
@@ -48,7 +49,7 @@ let PORT = 0;   // 由 main() 里 pickPort() 填入
 
 const ROOT = require('node:path').join(__dirname, '..');
 /* ★ 隔离 DATA_DIR：本测试注入合成帧，不隔离会写进真实 data/records.ndjson。 */
-const DATA_DIR = require('node:path').join(__dirname, '.test-data');
+const DATA_DIR = require('node:path').join(__dirname, '.test-data-ws');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { fail++; console.error('  ✗', m); } };

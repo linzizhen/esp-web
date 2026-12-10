@@ -316,7 +316,7 @@ const jpost = (port, p, o) => httpReq(port, 'POST', p, o);
   srv.kill();
   await sleep(400);
 
-  const port2 = await pickPort(8130);
+  const port2 = await pickPort(Number(process.env.TEST_PORT_BASE) || 8130);
   const ds2 = DATA_DIR + '-lat';
   let srv2 = startServer(port2, { dataDir: ds2, latencyMs: LATENCY_MS });
   const ready2 = await waitReady(port2);

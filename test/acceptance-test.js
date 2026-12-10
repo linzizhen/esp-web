@@ -6,9 +6,9 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const WS = require('ws');
 
-const PORT = 8096;
+const PORT = Number(process.env.TEST_PORT_BASE) || 8096;
 const ROOT = require('node:path').join(__dirname, '..');
-const TEST_DATA = require('node:path').join(__dirname, '.test-data');
+const TEST_DATA = require('node:path').join(__dirname, '.test-data-acceptance');
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { fail++; console.error('  ✗', m); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

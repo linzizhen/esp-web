@@ -40,7 +40,8 @@ const TEST_CONFIG = path.join(__dirname, '.test-config.json');
 const DATA_DIR = path.join(__dirname, '.test-data-e2e');
 
 const PRODUCTION_PORT = 8080;
-const PORT_RANGE = [8090, 8099];   // 自建实例只允许落在这一段（与生产 8080 隔开）
+const _PB = Number(process.env.TEST_PORT_BASE);
+const PORT_RANGE = _PB ? [_PB, _PB + 49] : [8090, 8099];   // 自建实例只允许落在这一段（与生产 8080 隔开）
 const DEFAULT_ISOLATED_PORT = 8099; // 首选端口，与 run-all.js 注入值一致，便于对日志
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

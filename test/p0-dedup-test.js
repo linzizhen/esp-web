@@ -25,7 +25,7 @@ function req(method, p, body) {
 
 (async () => {
   try { fs.mkdirSync(TEST_DATA, { recursive: true }); } catch (_) {}
-  PORT = await pickPort(8097);   // 动态端口，避免固定 8097 被占用导致 ECONNREFUSED 偶发失败
+  PORT = await pickPort(Number(process.env.TEST_PORT_BASE) || 8097);   // 动态端口，避免固定 8097 被占用导致 ECONNREFUSED 偶发失败
   const cfg = Object.assign({}, require('./.test-config.json'), { httpPort: PORT, host: '127.0.0.1', mockDevice: true, collectTimeoutMs: 4000 });
   const cfgPath = path.join(__dirname, '.test-p0-config.json');
   fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
