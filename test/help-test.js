@@ -12,10 +12,15 @@
  * 用法：node test/help-test.js
  */
 const http = require('node:http');
+const net = require('node:net');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-const PORT = 8097;
+/* 动态端口：固定 8097 会与 p0-dedup（同样用 8097）在并发执行时撞车
+ * （2026-12-10 并发跑全套时复现 ECONNREFUSED 8097）。 */
+let PORT = 8097;
+function portFree(p) { return new Promise((res) => { const s = net.createServer(); s.once('error', () => res(false)); s.once('listening', () => s.close(() => res(true))); s.listen(p, '127.0.0.1'); }); }
+async function pickPort(start) { for (let p = start; p < start + 40; p++) if (await portFree(p)) return p; throw new Error('无可用端口'); }
 const ROOT = path.join(__dirname, '..');
 /* ★ 隔离 DATA_DIR：本测试会向 /api/data 注入合成求助事件与传感帧，
  * 若不隔离就会写进真实 data/records.ndjson（2026-10-15 发现并修复）。 */
@@ -54,6 +59,7 @@ const HELP = (extra) => Object.assign({
 }, extra);
 
 (async () => {
+  PORT = await pickPort(8097);
   const srv = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: Object.assign({}, process.env, {
@@ -65,7 +71,10 @@ const HELP = (extra) => Object.assign({
     }),
     stdio: 'ignore',
   });
-  await sleep(1300);
+  // 轮询就绪，而不是死等固定时长（并发/慢机下 1.3s 可能不够）
+  let ready = false;
+  for (let i = 0; i < 100; i++) { try { const r = await get('/api/state'); if (r.status === 200) { ready = true; break; } } catch (_) {} await sleep(200); }
+  if (!ready) { console.error('  ✗ 隔离实例未就绪（端口 ' + PORT + '）'); try { srv.kill(); } catch (_) {} process.exit(1); }
   try {
     // 关掉串口自动连接：否则"串口优先"会让 /api/data 注入被忽略
     await jpost('/api/config', { autoDetect: false, autoReconnect: false });
