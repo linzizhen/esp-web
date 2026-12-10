@@ -24,7 +24,7 @@ async function pickPort(start) { for (let p = start; p < start + 40; p++) if (aw
 const ROOT = path.join(__dirname, '..');
 /* ★ 隔离 DATA_DIR：本测试会向 /api/data 注入合成求助事件与传感帧，
  * 若不隔离就会写进真实 data/records.ndjson（2026-10-15 发现并修复）。 */
-const DATA_DIR = path.join(__dirname, '.test-data');
+const DATA_DIR = path.join(__dirname, '.test-data-help');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { fail++; console.error('  ✗', m); } };
@@ -59,7 +59,7 @@ const HELP = (extra) => Object.assign({
 }, extra);
 
 (async () => {
-  PORT = await pickPort(8097);
+  PORT = await pickPort(Number(process.env.TEST_PORT_BASE) || 8097);
   const srv = spawn(process.execPath, ['server.js'], {
     cwd: ROOT,
     env: Object.assign({}, process.env, {

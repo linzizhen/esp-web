@@ -22,7 +22,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const PORT = 8092;   // 避开已被占用的 8093-8099（见 run-all.js 的端口注释）
+const PORT = Number(process.env.TEST_PORT_BASE) || 8092;   // 避开已被占用的 8093-8099（见 run-all.js 的端口注释）
 const ROOT = path.join(__dirname, '..');
 const DATA_DIR = path.join(__dirname, '.test-data-helppersist');
 const HELP_FILE = path.join(DATA_DIR, 'help.ndjson');

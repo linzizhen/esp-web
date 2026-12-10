@@ -9,13 +9,13 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const fs = require('node:fs');
 
-const PORT = 8099;
+const PORT = Number(process.env.TEST_PORT_BASE) || 8099;
 const ROOT = path.join(__dirname, '..');
 /* ★ 必须用隔离的 DATA_DIR，绝不能指向仓库的 data/。
  * 原实现写死 ROOT/data/records.ndjson 并在开头 unlinkSync 它 —— 每次跑测试都会
  * 删除真实采集数据（2026-10-15 实测：414 条真实记录被抹成测试自己的 2 条）。
  * 隔离目录放在 test/.test-data 下，已由 .gitignore 的 test/.test-data* 覆盖。 */
-const DATA_DIR = path.join(__dirname, '.test-data');
+const DATA_DIR = path.join(__dirname, '.test-data-storage');
 const DATA_FILE = path.join(DATA_DIR, 'records.ndjson');
 
 let pass = 0, fail = 0;

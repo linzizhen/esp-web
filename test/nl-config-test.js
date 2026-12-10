@@ -8,7 +8,7 @@ const path = require('node:path');
 
 /* 端口动态挑：8090-8099 内按 pid 错开起点。
  * 原来写死 8095，全套跑时与其它套件/残留实例撞车会 ECONNREFUSED。 */
-let PORT = 8095;
+let PORT = Number(process.env.TEST_PORT_BASE) || 8095;
 function portFree(p) {
   return new Promise((resolve) => {
     const srv = require('node:net').createServer();

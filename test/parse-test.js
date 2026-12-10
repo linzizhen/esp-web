@@ -12,7 +12,7 @@ const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-const PORT = 8094;
+const PORT = Number(process.env.TEST_PORT_BASE) || 8094;
 const ROOT = path.join(__dirname, '..');
 const DATA_DIR = process.platform === 'win32' ? 'D:/tmp/parse-test-data' : '/tmp/parse-test-data';
 

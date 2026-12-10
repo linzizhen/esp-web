@@ -166,36 +166,54 @@ function runNode(file, env, cwd, timeoutMs = 180000) {
 }
 
 async function main() {
-  for (const s of pick(only)) {
-    const file = TEST(s.file);
-    if (!fs.existsSync(file)) {
+  const all = pick(only);
+  /* 并发执行：每个测试自建隔离实例（独立端口 + 独立 DATA_DIR，2026-12-10 已逐个隔离）。
+   * 默认并发 4；`--serial` 或 TEST_CONCURRENCY=1 退回串行。输出仍按套件顺序打印。 */
+  const concArg = (args.find((a) => a.startsWith('--concurrency=')) || '').split('=')[1];
+  const envConc = Number(process.env.TEST_CONCURRENCY);
+  const concurrency = Math.max(1, Math.min(
+    skipE2e ? 1 : 8,
+    Number.isFinite(envConc) && envConc > 0 ? envConc : (concArg ? Number(concArg) : 4) || 4,
+  ));
+  if (concurrency > 1) console.log(DIM(`  并发执行：${concurrency}（--serial 可退回串行）\n`));
+
+  const slots = new Array(all.length);
+  let next = 0;
+  let slotNo = 0;
+  async function worker() {
+    while (true) {
+      const i = next++;
+      if (i >= all.length) return;
+      const s = all[i];
+      const file = TEST(s.file);
+      if (!fs.existsSync(file)) { slots[i] = { s, missing: true }; continue; }
+      const env = Object.assign({}, process.env);
+      /* 并发时给每个子进程分配互不重叠的端口段，避免「探测空闲→监听」竞态抢同一端口
+       * （2026-12-10 实测：两个测试同时 pickPort 到同一端口，后起的实例被顶掉，
+       * 表现为 ECONNRESET / 录音统计为 0）。各测试的 pickPort 起点都读 TEST_PORT_BASE。
+       * e2e 例外：它的 E2E_PORT 必须是字面量（isolation 契约），仍固定 8099、不参与分段。 */
+      if (concurrency > 1 && s.name !== 'e2e') env.TEST_PORT_BASE = String(8400 + (slotNo++ % 20) * 50);
+      if (s.name === 'e2e') env.E2E_PORT = '8099';
+      const t0 = Date.now();
+      const r = await runNode(file, env, ROOT);
+      slots[i] = { s, r, secs: ((Date.now() - t0) / 1000).toFixed(1) };
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, all.length)) }, worker));
+
+  for (let i = 0; i < all.length; i++) {
+    const slot = slots[i];
+    if (!slot) continue;
+    const s = slot.s;
+    if (slot.missing) {
       console.log(`${RED('✗')} ${s.name.padEnd(12)} 文件缺失：${s.file}`);
       failed++; results.push({ ...s, ok: false });
       continue;
     }
-
-    const env = Object.assign({}, process.env);
-    // e2e 走隔离实例：**无条件**注入 8099。
-    //
-    // 这里曾经写成 `env.E2E_PORT = env.E2E_PORT || '8099'`（尊重外部显式值），
-    // 而 test/e2e-test.js 把 E2E_PORT=8080 定义为「连生产实例」——
-    // 两者叠加的后果是：在设过 E2E_PORT=8080 的 shell / CI 里跑本编排器，
-    // e2e 会打到**生产 8080**（2026-10-28 实测复现：e2e 7 通过 / 7 失败，
-    // 且向生产 /api/data 注入了合成帧 {"hello":"world","flag":true}，
-    // 生产 raw 流被污染并触发一次「断开 → cleared」）。
-    //
-    // 编排器的职责是「整套跑都隔离」，不是「猜调用方意图」。因此改为无条件覆盖：
-    // 想打生产必须绕过编排器，直接 `E2E_PORT=8080 node test/e2e-test.js`。
-    // test/isolation-contract-test.js 有一条静态断言锁住这个行为。
-    if (s.name === 'e2e') env.E2E_PORT = '8099';
-
-    const t0 = Date.now();
-    const r = await runNode(file, env, ROOT);
-    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    const { r, secs } = slot;
     const out = (r.stdout || '') + (r.stderr || '');
     const ok = r.status === 0;
     if (!ok) failed++;
-
     results.push({ ...s, ok, secs, out });
 
     // 抓结果行（各测试格式不一：有的 "结果: N 通过"，有的 "通过 N / 失败 0"，

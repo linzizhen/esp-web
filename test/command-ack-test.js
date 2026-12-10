@@ -76,7 +76,9 @@ function httpReq(port, method, p, body, timeoutMs = 20000) {
   });
 }
 
-/* ---------- 端口：8090-8099 里挑一个空闲的 ---------- */
+/* ---------- 端口：动态挑一个空闲的 ----------
+ * 2026-12-10：原范围 8090-8099 太窄，并发跑全套时与 voice(8090) 等撞车（ECONNRESET）。
+ * 端口本身是随机可选的，扩大到 8300-8399 并保留 8090 起的旧范围作为后备。 */
 function portFree(port) {
   return new Promise((resolve) => {
     const s = net.createServer();
@@ -86,10 +88,14 @@ function portFree(port) {
   });
 }
 async function pickPort() {
-  for (let p = 8090; p <= 8099; p++) {
+  for (let p = 8300; p <= 8399; p++) {
     if (await portFree(p)) return p;
   }
-  throw new Error('8090-8099 全被占用，无法自建隔离实例');
+  const P0 = Number(process.env.TEST_PORT_BASE) || 8090;
+  for (let p = P0; p <= P0 + 9; p++) {
+    if (await portFree(p)) return p;
+  }
+  throw new Error('8300-8399 与 8090-8099 全被占用，无法自建隔离实例');
 }
 
 /* ---------- 启动 / 等待 / 停止隔离实例 ---------- */

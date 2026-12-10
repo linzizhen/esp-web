@@ -26,7 +26,8 @@ const path = require('node:path');
  *   Error: read ECONNRESET at TCP.onStreamRead (node:internal/stream_base_commons:216:20)
  * 且失败点落在 ② 「重新采集：等待对应新结果」。改为从 8090-8099 挑当前空闲端口。
  * 优先级：显式 PORT 环境变量 > 8090 起第一个空闲端口。 */
-const PORT_RANGE = [8090, 8099];
+const _PB = Number(process.env.TEST_PORT_BASE);
+const PORT_RANGE = _PB ? [_PB, _PB + 49] : [8090, 8099];
 function portFree(port) {
   return new Promise((resolve) => {
     const s = net.createServer();

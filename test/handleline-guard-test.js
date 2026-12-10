@@ -22,7 +22,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 
-const PORT = Number(process.env.GUARD_PORT || 8091);
+const PORT = Number(process.env.TEST_PORT_BASE) || Number(process.env.GUARD_PORT || 8091);
 const ROOT = path.join(__dirname, '..');
 /* ★ 隔离 DATA_DIR：本测试会注入合成帧，不隔离会写进真实 data/records.ndjson。 */
 const DATA_DIR = path.join(__dirname, '.test-data-guard');
