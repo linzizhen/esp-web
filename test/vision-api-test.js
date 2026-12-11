@@ -19,6 +19,15 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 
 const ROOT = path.join(__dirname, '..');
+/* 本地图像指标依赖 Pillow（python）。没有它时服务端会如实返回 unknown，
+ * 视觉用例就失去意义 —— 此时明确「跳过 ≠ 通过」，而不是报假失败。 */
+const VISION_PY = process.env.VISION_PY || process.env.ASR_VOSK_PYTHON || path.join(ROOT, '..', '.asr-venv', 'Scripts', 'python.exe');
+try {
+  require('node:child_process').execFileSync(VISION_PY, ['-c', 'from PIL import Image'], { stdio: 'ignore', timeout: 20000 });
+} catch (_) {
+  console.log('  [跳过] 本机 python 缺少 Pillow（或找不到 ' + VISION_PY + '）—— 图像指标不可用，跳过 ≠ 通过');
+  process.exit(0);
+}
 const DATA_DIR = path.join(__dirname, `.test-data-vision-${process.pid}`);
 const CONFIG_FIXTURE = path.join(__dirname, '.test-config.json');
 
