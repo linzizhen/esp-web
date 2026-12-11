@@ -1281,10 +1281,12 @@ function publicVoice() {
     // 音频来源与运行位置：写死在这里，避免前端各自编造
     audio_source: 'board_mic_i2s',
     audio_source_text: 'ESP32-S3-EYE 板载 MEMS 麦克风（I2S 录音，录音在板端）',
-    asr_runs_on: 'browser_web_speech',
-    asr_runs_on_text: '电脑浏览器 Web Speech API（zh-CN，本机有麦克风时优先走这条）；本机没有麦克风时降级为服务端转写',
+    /* 运行位置按实际实现描述（2026-12-11 修正）：本项目的转写由服务端本机离线引擎完成，
+     * 页面并不使用浏览器 Web Speech；云端 GLM-ASR 仅在配置了资源且可用时作为增强。 */
+    asr_runs_on: 'local_offline_asr',
+    asr_runs_on_text: '本机离线识别（Vosk 优先，Windows 离线识别兜底）：录音在板端，转写在这台电脑上完成，不联网、不上传',
     asr_fallback_runs_on: 'server_glm_asr',
-    asr_fallback_text: '服务端转写（智谱 GLM-ASR）：把 WAV 直接交给识别接口，不需要本机声卡',
+    asr_fallback_text: '云端转写（智谱 GLM-ASR）：仅在已配置资源包且可用时作为增强；不可用时如实提示并只用本机离线识别',
     asr: asrConfigView(),
     tts_runs_on: 'browser_speech_synthesis',
     tts_runs_on_text: '电脑浏览器 speechSynthesis（播放在浏览器；板端无扬声器）',
@@ -1462,11 +1464,15 @@ function isCancelled(requestId) {
 }
 
 function pruneCancelled() {
+  /* 只在有长生命周期的服务运行时定期调用；否则取消登记表会随请求数无界增长
+   * （每条只在 isCancelled 命中时才被顺带清理，未再查询的就永远留着）。 */
   const now = Date.now();
   for (const [rid, at] of CANCELLED_RIDS) {
     if (now - at > VOICE_CANCELLED_TTL_MS) CANCELLED_RIDS.delete(rid);
   }
 }
+const _pruneTimer = setInterval(pruneCancelled, Math.max(10000, Math.floor(VOICE_CANCELLED_TTL_MS / 2)));
+if (_pruneTimer.unref) _pruneTimer.unref();
 
 /* 澄清上下文：session_id → { question, options, at }。
  * 「数据」这种模糊说法先反问一句，用户只回「第一个」时必须接得上 ——
