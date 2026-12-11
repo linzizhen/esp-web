@@ -1,0 +1,46 @@
+name: test
+
+# 在 GitHub 上每次 push / PR 都跑全套测试，让「上传的记录」里能看到 CI 是否通过。
+# 设计与本仓库的测试纪律保持一致：
+#   · 不连真实板子（无板环境）；所有测试自建隔离实例；
+#   · 测试默认并发 4（run-all.js），CI 上机器较慢时可用 2；
+#   · 不需要任何密钥：连数据库/云端的功能在测试里都被关闭或打桩。
+
+on:
+  push:
+    branches: [master, develop, 'feature/**']
+  pull_request:
+    branches: [master, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-and-integration:
+    name: npm test (Node ${{ matrix.node }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci --no-audit --no-fund
+
+      - name: 运行全套测试
+        run: npm test
+        env:
+          TEST_CONCURRENCY: '4'
+          CI: 'true'
