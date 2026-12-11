@@ -21,6 +21,9 @@ const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
 const app = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+/* voiceMicVerdict 已迁到 public/lib/ui-pure.js：在真实实现处验证，而不是降低要求。 */
+const uiPure = fs.readFileSync(path.join(ROOT, 'public', 'lib', 'ui-pure.js'), 'utf8');
+const pureSrc = app + '\n' + uiPure;
 
 let pass = 0, fail = 0;
 const check = (n, ok, extra = '') => {
@@ -31,9 +34,18 @@ const check = (n, ok, extra = '') => {
 console.log('\n— 语音麦克风前置自检契约 —\n');
 
 /* ---------- 1) 存在自检函数，且它真的读 enumerateDevices ---------- */
-const verdictSrc = /function voiceMicVerdict\s*\(([^)]*)\)\s*\{([\s\S]*?)\n\}/.exec(app);
-check('app.js 定义了纯函数 voiceMicVerdict(devices)', !!verdictSrc,
-  verdictSrc ? `参数 ${verdictSrc[1].trim()}` : '未找到 —— 无法在没有 Web Speech API 报错前判断设备缺失');
+/* 按花括号配对截取函数（正则的懒惰匹配会在函数体内第一个 "}\n" 处截断）。 */
+function extractFn(src, name) {
+  const m = new RegExp('^\\s*(?:async )?function ' + name + '\\s*\\(', 'm').exec(src);
+  if (!m) return null;
+  let d = 0, end = m.index;
+  const i = src.indexOf('{', m.index);
+  for (let j = i; j < src.length; j++) { const c = src[j]; if (c === '{') d++; else if (c === '}') { d--; if (d === 0) { end = j; break; } } }
+  return src.slice(m.index, end + 1);
+}
+const verdictSrc = extractFn(pureSrc, 'voiceMicVerdict');
+check('定义了纯函数 voiceMicVerdict(devices)（ui-pure 或 app.js）', !!verdictSrc,
+  verdictSrc ? `参数 ${(/\(([^)]*)\)/.exec(verdictSrc) || [])[1] || ''}` : '未找到 —— 无法在没有 Web Speech API 报错前判断设备缺失');
 
 const probeSrc = /async function voiceProbeMic\s*\(([^)]*)\)\s*\{([\s\S]*?)\n\}/.exec(app);
 check('app.js 定义了 voiceProbeMic() 前置自检', !!probeSrc,
@@ -51,14 +63,14 @@ check('枚举失败时不阻断识别（不误伤能用的机器）',
     : '枚举失败就阻断会在本来能用的机器上误拦');
 
 check('判定函数按 kind === "audioinput" 筛选录音设备',
-  /kind\s*===\s*'audioinput'/.test(verdictSrc ? verdictSrc[2] : ''),
+  /kind\s*===\s*'audioinput'/.test(verdictSrc || ''),
   'Chrome 在未授权时隐藏 label，但仍给出 kind，只能按 kind 判定');
 
 /* ---------- 2) 行为验证：把纯函数抠出来直接跑 ---------- */
 /* 不启浏览器也能验：函数体只用参数，不碰 window/navigator，故可原地求值。 */
 let verdict = null;
 try {
-  verdict = new Function(`${verdictSrc[0]}; return voiceMicVerdict;`)();
+  verdict = new Function(`${verdictSrc}; return voiceMicVerdict;`)();
 } catch (e) {
   verdict = null;
 }

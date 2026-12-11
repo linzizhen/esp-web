@@ -20,6 +20,10 @@ const path = require('node:path');
 const ROOT = path.join(__dirname, '..');
 const SERVER = fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8');
 const APP = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
+/* 前端纯函数已迁到 public/lib/ui-pure.js（app.js 只保留引用）：
+ * 契约检查要在「实际实现所在的位置」查找，而不是放宽断言。 */
+const UI_PURE = fs.readFileSync(path.join(ROOT, 'public', 'lib', 'ui-pure.js'), 'utf8');
+const APP_ALL = APP + '\n' + UI_PURE;
 const HTML = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'public', 'style.css'), 'utf8');
 const MAIN_C = fs.readFileSync(
@@ -95,11 +99,11 @@ check('GET /api/cam 返回 camError 与 boardAck',
 
 /* ---- 前端：说人话 + 给重试入口 ---- */
 check('前端有 camErrorText() 把 errno 翻成人话',
-  /function\s+camErrorText\s*\(/.test(APP),
-  /camErrorText/.test(APP) ? '' : '只能把 0x105 原样丢给用户');
+  /function\s+camErrorText\s*\(/.test(APP_ALL),
+  /camErrorText/.test(APP_ALL) ? '' : '只能把 0x105 原样丢给用户');
 
 check('camErrorText 覆盖 ESP_ERR_NOT_FOUND / TIMEOUT 等关键码',
-  /0x106/.test(APP) && /0x108/.test(APP) && /0x102/.test(APP),
+  /0x106/.test(APP_ALL) && /0x108/.test(APP_ALL) && /0x102/.test(APP_ALL),
   '至少 NO_MEM / NOT_FOUND / TIMEOUT 三种要能对上');
 
 /* ---- 前端 errno 对照表必须逐条与 esp_err.h 一致（2026-11-11 实测发现整表错位）
@@ -130,7 +134,7 @@ function errnoTable(src) {
   const e = src.indexOf('};', s);
   return e < 0 ? '' : src.slice(s, e);
 }
-const ERRNO_TABLE = errnoTable(APP);
+const ERRNO_TABLE = errnoTable(APP_ALL);
 for (const [code, name] of ESP_ERR_EXPECT) {
   const hex = '0x' + code.toString(16);
   const re = new RegExp(hex + ":\\s*'" + name);
