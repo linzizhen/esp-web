@@ -314,9 +314,11 @@ function staticContract() {
     missingEvt.length ? '缺失：' + missingEvt.join(', ') : `前端映射 ${appKeys.length} 项全覆盖`);
 
   // 音频来源与运行位置必须由服务端如实给出（前端不编造）
-  ok(/audio_source:\s*'board_mic_i2s'/.test(server) && /asr_runs_on:\s*'browser_web_speech'/.test(server)
+  // 2026-12-11 修正：转写实际由服务端本机离线引擎完成（Vosk 优先），不是浏览器 Web Speech。
+  ok(/audio_source:\s*'board_mic_i2s'/.test(server) && /asr_runs_on:\s*'local_offline_asr'/.test(server)
     && /tts_runs_on:\s*'browser_speech_synthesis'/.test(server),
-    '服务端声明音频来源=板端 / 识别与播报=浏览器');
+    '服务端声明音频来源=板端 / 识别=本机离线 / 播报=浏览器');
+  ok(!/asr_runs_on:\s*'browser_web_speech'/.test(server), '不再声称识别在浏览器（与实际实现一致）');
 }
 
 /* ---------- 主流程 ---------- */
