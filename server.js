@@ -36,6 +36,8 @@ const { tryKeyValue, jpegSize } = require('./lib/parse-utils.js');
 const { finishLevelAcc, buildAllowedNumbers } = require('./lib/level-and-numbers.js');
 /* WAV(RIFF) 头解析（HTTP 上传 / 串口回传 / 磁盘回读共用）。 */
 const { parseWavHeader } = require('./lib/wav.js');
+/* 统计与时序视图（p50 / buildVoiceTimingsView）。 */
+const { p50, buildVoiceTimingsView } = require('./lib/voice-timings.js');
 /* 第 11 周：交互上下文引擎（原始观测→派生状态→交互决策）。 */
 const { createContextEngine } = require('./lib/context-engine.js');
 /* 第 12 周：用户偏好（显式反馈 → 版本化偏好 → 影响后续提醒）。 */
@@ -1541,37 +1543,8 @@ function sanitizeTimings(t) {
   return Object.keys(out).length ? out : null;
 }
 
-function p50(arr) {
-  const xs = arr.filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
-  if (!xs.length) return null;
-  const mid = Math.floor(xs.length / 2);
-  return xs.length % 2 ? xs[mid] : Math.round((xs[mid - 1] + xs[mid]) / 2);
-}
 
 /** 时序视图：最近 N 条带时序的事件 + 两个中位数（课堂演示「单元增量」用） */
-function voiceTimingsView(limit = 20) {
-  const rows = voice.history.filter((e) => e && e.timings && typeof e.timings === 'object')
-    .slice(-Math.max(1, Math.min(200, Number(limit) || 20)))
-    .map((e) => ({
-      request_id: e.request_id || null,
-      audio_id: e.audio_id || null,
-      stage: e.stage || null,
-      at: e.at || null,
-      timings: e.timings,
-    }));
-  return {
-    ok: true,
-    count: rows.length,
-    recent: rows.slice().reverse(),          // 最近的排前面
-    p50: {
-      to_first_feedback_ms: p50(rows.map((r) => r.timings.to_first_feedback_ms)),
-      to_task_done_ms: p50(rows.map((r) => r.timings.to_task_done_ms)),
-    },
-    inject_ms: VOICE_LATENCY_MS,
-    cancelled_rids: CANCELLED_RIDS.size,
-    clarify_sessions: CLARIFY.size,
-  };
-}
 
 /* ---- WAV 头解析：只读头部，不解码 PCM（服务端不需要听声音） ---- */
 /* totalBytes：文件真实总大小。只读头部时 buf 可能只是前 64 KB，
@@ -4869,7 +4842,13 @@ async function handleRequest(req, res) {
   //   数据来源就是 events.ndjson 里带 timings 的那些事件，这里只做汇总，不另存一份。
   if (p === '/api/voice/timings' && req.method === 'GET') {
     const u = new URL(req.url, 'http://x');
-    return json(res, 200, voiceTimingsView(u.searchParams.get('limit')));
+    return json(res, 200, buildVoiceTimingsView({
+      history: voice.history,
+      limit: u.searchParams.get('limit'),
+      injectMs: VOICE_LATENCY_MS,
+      cancelledRids: CANCELLED_RIDS.size,
+      clarifySessions: CLARIFY.size,
+    }));
   }
 
   // ---- 语音链路：④b 服务端转写（无麦克风机器的识别路径）----
