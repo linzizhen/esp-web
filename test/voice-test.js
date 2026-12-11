@@ -657,6 +657,9 @@ function staticContract() {
      * test/.test-config.json 这个夹具文件重写一遍（内容一样、行尾被改成 LF），
      * 每跑一次测试就在 git status 里多一个 M。夹具本身已是 autoDetect=false。 */
     await stopServer(srv);
+    /* 2026-12-11：DATA_DIR 带进程号（并发隔离），收尾必须删掉，否则每跑一次
+     * 就残留一个 ~1MB 的 .test-data-voice-<pid>（实测累积了 40 个）。 */
+    try { fs.rmSync(DATA_DIR, { recursive: true, force: true }); } catch (_) {}
   }
 
   console.log(`\n结果: ${pass} 通过, ${fail} 失败`);
