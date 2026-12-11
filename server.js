@@ -34,6 +34,8 @@ const { createSourceStatus } = require('./lib/source-status.js');
 const { tryKeyValue, jpegSize } = require('./lib/parse-utils.js');
 /* 电平/数值工具（finishLevelAcc / buildAllowedNumbers）。 */
 const { finishLevelAcc, buildAllowedNumbers } = require('./lib/level-and-numbers.js');
+/* WAV(RIFF) 头解析（HTTP 上传 / 串口回传 / 磁盘回读共用）。 */
+const { parseWavHeader } = require('./lib/wav.js');
 /* 第 11 周：交互上下文引擎（原始观测→派生状态→交互决策）。 */
 const { createContextEngine } = require('./lib/context-engine.js');
 /* 第 12 周：用户偏好（显式反馈 → 版本化偏好 → 影响后续提醒）。 */
@@ -1581,64 +1583,6 @@ function voiceTimingsView(limit = 20) {
  * 属静默错误。现在遍历上限改为文件真实大小 total，落在 buf 之外的块头用
  * 可选的 readAt(offset, len) 补读（回读路径传的是 fs.readSync）。
  * 不传 readAt 时行为与原来一致（只走内存，上传路径即如此）。 */
-function parseWavHeader(buf, totalBytes, readAt) {
-  const out = {
-    ok: false, riff: null, wave: null, format: null, channels: null,
-    sample_rate: null, bits: null, data_bytes: null, duration_ms: null, error: null,
-  };
-  if (!buf || buf.length < 12) { out.error = 'too_short'; return out; }
-  out.riff = buf.toString('latin1', 0, 4);
-  out.wave = buf.toString('latin1', 8, 12);
-  if (out.riff !== 'RIFF') { out.error = 'not_riff'; return out; }
-  if (out.wave !== 'WAVE') { out.error = 'not_wave'; return out; }
-  const total = Number.isFinite(totalBytes) && totalBytes > 0 ? totalBytes : buf.length;
-  /* 取 [from, to) 字节：完全落在 buf 内就直接切片，否则用 readAt 补读。
-   * 补读失败（文件被截断 / IO 错误）返回 null，由调用处停止遍历。 */
-  const need = (from, to) => {
-    if (from < 0 || to < from) return null;
-    if (to <= buf.length) return buf.subarray(from, to);
-    if (typeof readAt !== 'function') return null;
-    try {
-      const b = readAt(from, to - from);
-      return b && b.length === to - from ? b : null;
-    } catch (_) { return null; }
-  };
-  let off = 12;
-  let dataOff = null;
-  while (off + 8 <= total) {
-    const hdr = need(off, off + 8);
-    if (!hdr) break;                         // 块头读不到：就此打住
-    const id = hdr.toString('latin1', 0, 4);
-    const size = hdr.readUInt32LE(4);
-    const body = off + 8;
-    if (id === 'fmt ') {
-      const fb = need(body, body + 16);
-      if (fb) {
-        out.format = fb.readUInt16LE(0);
-        out.channels = fb.readUInt16LE(2);
-        out.sample_rate = fb.readUInt32LE(4);
-        out.bits = fb.readUInt16LE(14);
-      }
-    } else if (id === 'data') {
-      dataOff = body;
-      // 声明长度可能大于实际文件（截断录音）：取二者较小者
-      out.data_bytes = Math.min(size, Math.max(0, total - body));
-      break;
-    }
-    if (!size) break;                        // 空块：防死循环
-    off = body + size + (size % 2);          // 块按偶数字节对齐
-  }
-  if (out.data_bytes == null) {
-    // 真的没有 data 块（或块头全读不到）：只能按最保守的 44 兜底
-    out.data_bytes = Math.max(0, total - 44);
-    dataOff = 44;
-  }
-  const bps = (out.sample_rate || 0) * (out.channels || 0) * ((out.bits || 0) / 8);
-  out.duration_ms = bps > 0 ? Math.round((out.data_bytes / bps) * 1000) : null;
-  out.data_offset = dataOff;
-  out.ok = true;
-  return out;
-}
 
 /* 电平统计：给「无声 / 过短」一个服务端可复核的依据，而不是只靠浏览器自述。
  *
