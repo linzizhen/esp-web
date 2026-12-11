@@ -16,6 +16,8 @@ const { smooth, lowerBoundByTime } = window.ChartPure;
 /* 纯格式化（HTML 转义 / 时钟 / 数字 / 相对时间）来自 public/lib/fmt-pure.js。 */
 const { escHtml, fmtClock, fmtNum, fmtAxis, agoText } = window.FmtPure;
 const voiceAgoText = (ts) => agoText(ts);
+/* 事件行纯逻辑在 public/lib/voice-event-pure.js；这里把本页的文案表/时钟/转义注入进去。 */
+const voiceEventRow = (e) => window.VoiceEventPure.voiceEventRow(e, { textOf: (k) => VOICE_EVENT_TEXT[k], fmtClock, escHtml });
 
 const $ = (id) => document.getElementById(id);
 
@@ -2347,25 +2349,7 @@ function renderVoiceFacts(sv) {
   if (els.voiceDurText) els.voiceDurText.textContent = voiceDurLabel(d.duration_ms);
   if (els.voiceBytesText) els.voiceBytesText.textContent = voiceBytesLabel(d.bytes);
   if (els.voiceSrcText) els.voiceSrcText.textContent = '板载麦克风（I2S）';
-}
-
-function voiceEventRow(e) {
-  const t = e.at || e.updated_at ? fmtClock(e.at || e.updated_at) : '—';
-  // 目录里的记录有两种形状：状态快照（有 stage/status）与事件流水（只有 ev），
-  // 两种都要能查到中文，否则事件流水全部退化成「未知事件」。
-  const key = e.stage || e.status || e.ev;
-  const label = VOICE_EVENT_TEXT[key] || key || '未知事件';
-  const extra = [];
-  if (e.transcript) extra.push(`「${e.transcript}」`);
-  else if (typeof e.detail === 'string' && e.detail) extra.push(`「${e.detail}」`);
-  if (e.reply) extra.push(`intent=${e.intent || '—'} · ${e.reply}`);
-  if (e.reason) extra.push(e.reason);
-  if (e.audio_id) extra.push(e.audio_id);
-  const failKeys = ['asr_failed', 'silent', 'timeout', 'local_asr_empty', 'local_asr_error', 'serial_rx_error'];
-  const cls = failKeys.includes(key) ? 'fail' : '';
-  return { cls, text: `${escHtml(label)}` + (extra.length ? ' · ' + escHtml(extra.join(' · ')) : ''), t, key };
-}
-
+}
 /**
  * 历史语音事件：默认折叠。
  * 之前把 50 条全部铺在页面上，占掉大半个屏幕；现在只露一行「最近发生了什么」，

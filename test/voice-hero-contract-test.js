@@ -97,7 +97,9 @@ for (const s of ['录音中（常亮）', '回传中（快闪 120ms）', '成功
 for (const k of ['transcribed_local', 'local_asr_empty', 'local_asr_error', 'received_via_serial', 'serial_rx_error']) {
   ok(APP.includes(k + ":"), `事件文案表含 ${k}`);
 }
-ok(/e\.stage \|\| e\.status \|\| e\.ev/.test(APP), '事件行取键时回落到 ev 字段');
+/* 事件行纯逻辑已迁到 public/lib/voice-event-pure.js：到真实实现处校验，不放宽断言。 */
+const VOICE_EVENT_PURE = read('public/lib/voice-event-pure.js');
+ok(/e\.stage \|\| e\.status \|\| e\.ev/.test(APP + VOICE_EVENT_PURE), '事件行取键时回落到 ev 字段');
 ok(/\/app\.js\?v=(4[1-9]|[5-9]\d)/.test(HTML), 'app.js 版本号已推进（>=41）');
 
 // ⑦ 历史语音事件必须默认折叠、展开后列表内滚动（50 条不能把整页顶开）
