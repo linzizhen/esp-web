@@ -108,6 +108,7 @@ const SUITES = [
   { name: 'personal-migration', file: 'personal-migration-test.js', kind: 'unit' },
   { name: 'parse-utils', file: 'parse-utils-test.js', kind: 'unit' },
   { name: 'level-numbers', file: 'level-and-numbers-test.js', kind: 'unit' },
+  { name: 'wav', file: 'wav-test.js', kind: 'unit' },
   { name: 'diag-hygiene', file: 'diag-hygiene-test.js', kind: 'integration' },
   { name: 'command-ack',  file: 'command-ack-test.js', kind: 'integration' },
   { name: 'e2e',          file: 'e2e-test.js',         kind: 'e2e', needsServer: false },
