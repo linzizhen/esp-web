@@ -113,6 +113,7 @@ const SUITES = [
   { name: 'ui-pure', file: 'ui-pure-test.js', kind: 'unit' },
   { name: 'chart-pure', file: 'chart-pure-test.js', kind: 'unit' },
   { name: 'fmt-pure', file: 'fmt-pure-test.js', kind: 'unit' },
+  { name: 'voice-event-pure', file: 'voice-event-pure-test.js', kind: 'unit' },
   { name: 'diag-hygiene', file: 'diag-hygiene-test.js', kind: 'integration' },
   { name: 'command-ack',  file: 'command-ack-test.js', kind: 'integration' },
   { name: 'e2e',          file: 'e2e-test.js',         kind: 'e2e', needsServer: false },
