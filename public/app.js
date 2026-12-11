@@ -11,6 +11,8 @@
 
 /* 纯函数（无 DOM/网络）来自 public/lib/ui-pure.js：浏览器先加载它，Node 测试可直接 require。 */
 const { camErrorText, voiceMicVerdict } = window.UIPure;
+/* 绘图纯数学（滑动平均 / 二分查找）来自 public/lib/chart-pure.js。 */
+const { smooth, lowerBoundByTime } = window.ChartPure;
 
 const $ = (id) => document.getElementById(id);
 
@@ -629,15 +631,6 @@ function buildChartCache() {
 const CHART_WINDOW_MS = 10000;   // 显示窗口固定为最近 10 秒（与老师示波器 -9s~0s 一致）
 
 /* 二分查找：首个 t >= target 的索引（O(log n)），替代每帧 filter 全量扫描 + 新数组分配 */
-function lowerBoundByTime(pts, target) {
-  let lo = 0, hi = pts.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (pts[mid].t < target) lo = mid + 1; else hi = mid;
-  }
-  return lo;
-}
-
 /* 抽稀缓冲（复用，避免每帧分配）。仅在点数远多于像素列时启用。 */
 const DEC_BUF = [];
 
@@ -845,17 +838,6 @@ function drawMainChart() {
 }
 
 /* 滑动平均：仅用历史值（因果滤波），窗口=n 点时噪声幅度降低约 √n 倍 */
-function smooth(data, n) {
-  const out = new Array(data.length);
-  let sum = 0, cnt = 0;
-  for (let i = 0; i < data.length; i++) {
-    sum += data[i]; cnt++;
-    if (i >= n) { sum -= data[i - n]; cnt--; }
-    out[i] = sum / cnt;
-  }
-  return out;
-}
-
 function frame() {
   // 实时页：每帧重绘（X 轴按当前时间连续滚动，曲线平滑左移）—— 流畅的关键。
   // 暂停时冻结波形：只在需要时（主题切换/窗口缩放）重画，窗口冻结在最新数据时刻。
