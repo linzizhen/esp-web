@@ -14,7 +14,13 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('  ✓', m); } else { fail++; console.error('  ✗', m); } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function portFree(p) { return new Promise((res) => { const s = net.createServer(); s.once('error', () => res(false)); s.once('listening', () => s.close(() => res(true))); s.listen(p, '127.0.0.1'); }); }
-async function pickPort(start) { for (let p = start; p < start + 30; p++) if (await portFree(p)) return p; throw new Error('无可用端口'); }
+function ephemeralPort() { return new Promise((res, rej) => { const s = net.createServer(); s.once('error', rej); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }); }
+async function pickPort(start) {
+  // 「探测空闲再监听」有竞态（两个进程可能同时探测到同一端口），无显式分段时交给系统分配。
+  const base = Number(process.env.TEST_PORT_BASE);
+  if (base) { for (let p = base; p < base + 30; p++) if (await portFree(p)) return p; }
+  return ephemeralPort();
+}
 function req(method, p, body) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : null;

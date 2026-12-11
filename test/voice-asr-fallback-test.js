@@ -94,7 +94,7 @@ function portFree(port) {
   });
 }
 async function pickPort() {
-  const P0 = Number(process.env.TEST_PORT_BASE) || 8090;
+  const P0 = Number(process.env.TEST_PORT_BASE) || 8150;
   for (let p = P0; p <= P0 + 9; p++) if (await portFree(p)) return p;
   throw new Error('8090-8099 全被占用');
 }
