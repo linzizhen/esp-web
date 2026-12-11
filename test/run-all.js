@@ -106,6 +106,8 @@ const SUITES = [
   { name: 'week15-integration', file: 'week15-integration-test.js', kind: 'integration' },
   { name: 'week16-metrics', file: 'week16-metrics-test.js', kind: 'unit' },
   { name: 'personal-migration', file: 'personal-migration-test.js', kind: 'unit' },
+  { name: 'parse-utils', file: 'parse-utils-test.js', kind: 'unit' },
+  { name: 'level-numbers', file: 'level-and-numbers-test.js', kind: 'unit' },
   { name: 'diag-hygiene', file: 'diag-hygiene-test.js', kind: 'integration' },
   { name: 'command-ack',  file: 'command-ack-test.js', kind: 'integration' },
   { name: 'e2e',          file: 'e2e-test.js',         kind: 'e2e', needsServer: false },

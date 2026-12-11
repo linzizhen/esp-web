@@ -30,6 +30,10 @@ const { createVisionInfer } = require('./lib/vision-infer.js');
 const { createVisionAsk } = require('./lib/vision-ask.js');
 /* 第 10 周：多源状态（观测 vs 当前状态、双时间、陈旧/无有效解）。 */
 const { createSourceStatus } = require('./lib/source-status.js');
+/* 纯解析工具（tryKeyValue / jpegSize）已抽到 lib/parse-utils.js，行为不变。 */
+const { tryKeyValue, jpegSize } = require('./lib/parse-utils.js');
+/* 电平/数值工具（finishLevelAcc / buildAllowedNumbers）。 */
+const { finishLevelAcc, buildAllowedNumbers } = require('./lib/level-and-numbers.js');
 /* 第 11 周：交互上下文引擎（原始观测→派生状态→交互决策）。 */
 const { createContextEngine } = require('./lib/context-engine.js');
 /* 第 12 周：用户偏好（显式反馈 → 版本化偏好 → 影响后续提醒）。 */
@@ -1668,21 +1672,6 @@ function feedLevelAcc(acc, buf, from, to) {
   }
 }
 
-/** 累加器 → 对外字段。保留 peak / rms / peak_dbfs / rms_dbfs / silent_hint /
- *  zero_ratio 这些既有字段名（前端与 test/voice-test.js 都依赖）。 */
-function finishLevelAcc(acc) {
-  const out = { peak: 0, rms: 0, silent_hint: null, zero_ratio: null };
-  if (!acc.n) return out;
-  out.peak = acc.peak;
-  out.peak_dbfs = acc.peak > 0 ? Math.round(20 * Math.log10(acc.peak / 32768) * 10) / 10 : null;
-  out.rms = Math.round(Math.sqrt(acc.sum / acc.n));
-  out.rms_dbfs = out.rms > 0 ? Math.round(20 * Math.log10(out.rms / 32768) * 10) / 10 : null;
-  out.zero_ratio = Math.round((acc.zeros / acc.n) * 1000) / 1000;
-  // 峰值 <= -40 dBFS（约 328）视为基本无声；仅作提示，最终 stage 由前端判定
-  out.silent_hint = acc.peak < 328;
-  return out;
-}
-
 const EMPTY_LEVEL = () => ({ peak: 0, rms: 0, silent_hint: null, zero_ratio: null });
 const SILENT_LEVEL = () => ({ peak: 0, rms: 0, silent_hint: true, zero_ratio: null });
 
@@ -2690,24 +2679,8 @@ function collectEvidenceNumbers(node, out, keyHint) {
  * 各取原值/四舍五入写法，毫秒字段再加秒写法。
  * 注意：query_last 的 evidence 只带元数据（时间、seq），传感器数值只出现在服务端模板里，
  * 所以模板必须一并纳入白名单，否则模型正当地引用真实读数会被误判为"编造"。 */
-function buildAllowedNumbers(evidence, extraTexts) {
-  const raw = [];
-  collectEvidenceNumbers(evidence, raw, null);
-  for (const t of (extraTexts || [])) {
-    const ms = String(t).match(/-?\d+(?:\.\d+)?/g);
-    if (ms) for (const m of ms) raw.push({ v: Number(m), key: null });
-  }
-  const allowed = [];
-  for (const { v, key } of raw) {
-    if (!Number.isFinite(v)) continue;
-    allowed.push(v, Math.round(v));
-    for (let d = 0; d <= 4; d++) allowed.push(Number(v.toFixed(d)));
-    if (key && /(^|_)ms$/.test(key)) {          // age_ms 等：模板话术里的"秒"由它换算而来
-      allowed.push(Math.round(v / 1000));
-      allowed.push(Number((v / 1000).toFixed(1)));
-    }
-  }
-  return allowed;
+function buildAllowedNumbersLocal(evidence, extraTexts) {
+  return buildAllowedNumbers(evidence, extraTexts, collectEvidenceNumbers);
 }
 
 const nearlyEq = (a, b) => {
@@ -2782,7 +2755,7 @@ async function composeReplyByLlm({ taskName, userText, evidence, templateReply }
     /* 白名单只取「服务端生成」的两处：证据 + 模板文案。
      * 故意不含用户原话 —— 否则用户随口说的数字会被模型当作事实回述，
      * 反而制造出"看起来有依据"的编造。 */
-    const chk = verifyReplyNumbers(text, buildAllowedNumbers(evidence, [templateReply]));
+    const chk = verifyReplyNumbers(text, buildAllowedNumbers(evidence, [templateReply], collectEvidenceNumbers));
     if (!chk.ok) { console.warn('[nl] 改写文含证据外的数字 ' + chk.bad.join('/') + '，已作废回落模板'); return null; }
     return text;
   } catch (_) {
@@ -3227,21 +3200,6 @@ function probeOnce(target, baudRate, ms) {
  *   temperature:26.5 humidity:58.2
  * 只提取设备真实发来的数字，不做任何补值或换算。
  */
-function tryKeyValue(line) {
-  // 两个排除条件，缺一不可：
-  //   (?![\d.])   —— 数字必须完整匹配，防止 "12:34:56" 回溯成只吃到一个 "1"
-  //   (?!\s*:\d)  —— 后面紧跟 ":数字" 的是时间戳，不是传感器值
-  const re = /([A-Za-z_一-龥][\w.一-龥]*)\s*[:=]\s*(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\d.])(?!\s*:\d)/g;
-  const out = {};
-  let m;
-  while ((m = re.exec(line)) !== null) {
-    const v = Number(m[2]);
-    if (Number.isFinite(v)) out[m[1]] = v;
-  }
-  return Object.keys(out).length ? out : null;
-}
-
-/** 纯数字序列（CSV），按 ch1..chN 命名。仅在 parseMode 显式设为 csv 时启用。 */
 function tryCsv(line) {
   const nums = [];
   for (const tok of line.split(/[,;\t]+/)) {
@@ -3352,22 +3310,6 @@ function noteCamAck(status, requestId) {
 /* 从 JPEG 字节流里解析真实宽高（SOF0/1/2 段）。
  * 为什么要这么做：实测板端 set_framesize(QVGA) 后 sensor->status 仍报 320x240，
  * 而实际输出是 240x240 —— 与其信上报值，不如直接读字节，永远不会谎报。 */
-function jpegSize(buf) {
-  let i = 2;
-  while (i < buf.length - 9) {
-    if (buf[i] !== 0xFF) { i++; continue; }
-    const m = buf[i + 1];
-    if (m === 0xC0 || m === 0xC1 || m === 0xC2) {
-      return { h: (buf[i + 5] << 8) | buf[i + 6], w: (buf[i + 7] << 8) | buf[i + 8] };
-    }
-    if (m === 0xD8 || m === 0xD9 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
-    const len = (buf[i + 2] << 8) | buf[i + 3];
-    if (len <= 0) break;
-    i += 2 + len;
-  }
-  return null;
-}
-
 function onCameraFrame(obj) {
   if (typeof obj.jpeg !== 'string' || !obj.jpeg.length) return;
   let buf;
