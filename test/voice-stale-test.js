@@ -39,8 +39,11 @@ console.log('=== 语音页「旧快照不许冒充当前状态」契约 ===\n');
 check('定义了陈旧阈值 VOICE_STALE_MS = 10 分钟',
   /const\s+VOICE_STALE_MS\s*=\s*10\s*\*\s*60\s*\*\s*1000/.test(APP));
 check('定义了 voiceSnapshotIsStale()', /function\s+voiceSnapshotIsStale\(/.test(APP));
-check('定义了 voiceAgoText() 输出“N 分钟/小时/天前”',
-  /function\s+voiceAgoText\(/.test(APP) && /分钟前/.test(APP) && /天前/.test(APP));
+/* voiceAgoText 现在在 app.js 里是对fmt-pure 的 agoText 的包装，文案在 public/lib/fmt-pure.js */
+const FMT = fs.readFileSync(path.join(ROOT, 'public', 'lib', 'fmt-pure.js'), 'utf8');
+check('提供 voiceAgoText() 输出“N 分钟/小时/天前”',
+  /voiceAgoText/.test(APP) && /分钟前/.test(FMT) && /天前/.test(FMT),
+  'app.js 引用 voiceAgoText，文案实现位于 fmt-pure.js');
 
 const stageSegs = fnBody(APP, 'function voiceApplyStageToSegments(');
 check('voiceApplyStageToSegments 会判断陈旧', /voiceSnapshotIsStale\(sv\)/.test(stageSegs));
