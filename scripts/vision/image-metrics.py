@@ -14,7 +14,13 @@ import math
 import sys
 from collections import Counter
 
-from PIL import Image
+try:
+    from PIL import Image
+except Exception:  # 没有 Pillow（例如干净的 CI 环境）
+    # 明确告知「本机缺依赖」，而不是让 Node 侧误以为图片坏了/不可用。
+    # 退出码 3 = 依赖缺失，与 1 = 运行错误区分开。
+    print("需要 Pillow 才能计算图像指标：pip install Pillow", file=sys.stderr)
+    sys.exit(3)
 
 
 def byte_entropy(path):
