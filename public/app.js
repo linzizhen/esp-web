@@ -9,6 +9,9 @@
 (() => {
 'use strict';
 
+/* 纯函数（无 DOM/网络）来自 public/lib/ui-pure.js：浏览器先加载它，Node 测试可直接 require。 */
+const { camErrorText, voiceMicVerdict } = window.UIPure;
+
 const $ = (id) => document.getElementById(id);
 
 const els = {
@@ -1200,23 +1203,6 @@ const CAM = { streaming: false, hasFrame: false, frames: 0, seq: 0, size: null, 
  *   0x106 写成 NOT_FOUND），导致 0x106（NOT_SUPPORTED）被说成「找不到设备
  *   → 查排线」，把排查方向带偏。真值以 esp_err.h 为准：
  *   esp-idf-v5.4.4/components/esp_common/include/esp_err.h L25-L32。 */
-function camErrorText(raw) {
-  if (!raw) return '';
-  const m = /0x([0-9a-f]+)/i.exec(raw);
-  const code = m ? parseInt(m[1], 16) : null;
-  const known = {
-    0x101: 'ESP_ERR_NO_MEM（内存不足，常见原因是 PSRAM 未开启）',
-    0x102: 'ESP_ERR_INVALID_ARG（参数不被接受）',
-    0x103: 'ESP_ERR_INVALID_STATE（状态非法，通常是此前初始化已失败）',
-    0x104: 'ESP_ERR_INVALID_SIZE（帧缓冲尺寸不符，检查 JPEG 缓冲配置）',
-    0x105: 'ESP_ERR_NOT_FOUND（sensor 没有应答，查排线/供电）',
-    0x106: 'ESP_ERR_NOT_SUPPORTED（探测不到已知型号：排线接触不良，或模组型号不被固件支持）',
-    0x107: 'ESP_ERR_TIMEOUT（超时，SCCB 无应答或总线被占）',
-    0x108: 'ESP_ERR_INVALID_RESPONSE（SCCB 读回的型号值不合法，多为接触不良）',
-  };
-  const why = code != null && known[code] ? known[code] : null;
-  return why ? `${raw} —— ${why}` : raw;
-}
 
 async function camControl(action) {
   if (!els.camNote) return;
@@ -2670,21 +2656,6 @@ function voiceToIdle() {
  * 为什么需要它：Web Speech API 在「没有麦克风」和「权限被拒」两种情况下报的都是
  * not-allowed，页面无法事后区分。所以必须在启动识别**之前**主动看一眼设备列表。
  * Chrome 在未授权时会隐藏 device.label，但 kind 一定会给，故只能按 kind 判定。 */
-function voiceMicVerdict(devices) {
-  const list = Array.isArray(devices) ? devices : [];
-  const inputs = list.filter((d) => d && d.kind === 'audioinput');
-  if (inputs.length > 0) {
-    return { ok: true, count: inputs.length };
-  }
-  return {
-    ok: false,
-    count: 0,
-    error: 'no_input_device',
-    reason: '本机没有可用的录音设备（麦克风）：识别靠麦克风收听扬声器播放出来的录音，'
-      + '没有麦克风就收不到任何声音。请插上麦克风或耳麦后点「重新识别这段录音」；'
-      + '不方便接设备时，直接用下方文字输入同一句话，任务照样能完成。',
-  };
-}
 
 /* 识别前的设备自检。拿不到设备列表（旧浏览器 / 无 mediaDevices）时**不阻断**，
  * 交回 Web Speech API 自己报错 —— 宁可少一层判断，也不要在能用的机器上误拦。 */
