@@ -2592,14 +2592,6 @@ function collectEvidenceNumbers(node, out, keyHint) {
   if (typeof node === 'object') for (const k of Object.keys(node)) collectEvidenceNumbers(node[k], out, k);
 }
 
-/* 生成"允许出现的数字"白名单：证据里的数字 + extraTexts（服务端模板等可信文本）里的数字，
- * 各取原值/四舍五入写法，毫秒字段再加秒写法。
- * 注意：query_last 的 evidence 只带元数据（时间、seq），传感器数值只出现在服务端模板里，
- * 所以模板必须一并纳入白名单，否则模型正当地引用真实读数会被误判为"编造"。 */
-function buildAllowedNumbersLocal(evidence, extraTexts) {
-  return buildAllowedNumbers(evidence, extraTexts, collectEvidenceNumbers);
-}
-
 const nearlyEq = (a, b) => {
   if (a === b) return true;
   const diff = Math.abs(a - b);
