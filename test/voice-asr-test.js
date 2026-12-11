@@ -97,7 +97,7 @@ function portFree(port) {
   });
 }
 async function pickPort(used = []) {
-  const P0 = Number(process.env.TEST_PORT_BASE) || 8090;
+  const P0 = Number(process.env.TEST_PORT_BASE) || 8110;
   for (let p = P0; p <= P0 + 9; p++) {
     if (used.includes(p)) continue;
     if (await portFree(p)) return p;

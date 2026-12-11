@@ -17,10 +17,17 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 
 /* 动态端口：固定 8097 会与 p0-dedup（同样用 8097）在并发执行时撞车
- * （2026-12-10 并发跑全套时复现 ECONNREFUSED 8097）。 */
+ * （2026-12-10 并发跑全套时复现 ECONNREFUSED 8097）。
+ * 仅「探测空闲再监听」仍有竞态（两个进程可能同时探测到同一个空闲端口），
+ * 所以优先交给系统分配：listen(0) 拿到端口号后立即释放，几乎不可能被再次抢到。 */
 let PORT = 8097;
 function portFree(p) { return new Promise((res) => { const s = net.createServer(); s.once('error', () => res(false)); s.once('listening', () => s.close(() => res(true))); s.listen(p, '127.0.0.1'); }); }
-async function pickPort(start) { for (let p = start; p < start + 40; p++) if (await portFree(p)) return p; throw new Error('无可用端口'); }
+function ephemeralPort() { return new Promise((res, rej) => { const s = net.createServer(); s.once('error', rej); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); }); }
+async function pickPort(start) {
+  const base = Number(process.env.TEST_PORT_BASE);
+  if (base) { for (let p = base; p < base + 40; p++) if (await portFree(p)) return p; }
+  return ephemeralPort();
+}
 const ROOT = path.join(__dirname, '..');
 /* ★ 隔离 DATA_DIR：本测试会向 /api/data 注入合成求助事件与传感帧，
  * 若不隔离就会写进真实 data/records.ndjson（2026-10-15 发现并修复）。 */

@@ -5,7 +5,7 @@ const http = require('node:http');
 const { spawn } = require('node:child_process');
 const path = require('node:path');
 
-const PORT = Number(process.env.TEST_PORT_BASE) || 8095;
+const PORT = Number(process.env.TEST_PORT_BASE) || 8075;
 const ROOT = path.join(__dirname, '..');
 /* ★ 隔离 DATA_DIR：本测试注入 S3EYE-GROUP02 / WHATEVER 等合成设备数据，
  * 不隔离会写进真实 data/records.ndjson（2026-10-15 实测污染样本）。 */
