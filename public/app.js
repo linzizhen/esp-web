@@ -13,6 +13,9 @@
 const { camErrorText, voiceMicVerdict } = window.UIPure;
 /* 绘图纯数学（滑动平均 / 二分查找）来自 public/lib/chart-pure.js。 */
 const { smooth, lowerBoundByTime } = window.ChartPure;
+/* 纯格式化（HTML 转义 / 时钟 / 数字 / 相对时间）来自 public/lib/fmt-pure.js。 */
+const { escHtml, fmtClock, fmtNum, fmtAxis, agoText } = window.FmtPure;
+const voiceAgoText = (ts) => agoText(ts);
 
 const $ = (id) => document.getElementById(id);
 
@@ -164,27 +167,9 @@ function fmtFull(ts) {
   if (!ts) return '—';
   const d = new Date(ts);
   return `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}.${pad(d.getMilliseconds(), 3)}`;
-}
-function fmtNum(v) {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return String(v);
-  const a = Math.abs(v);
-  if (a !== 0 && (a < 0.01 || a >= 100000)) return v.toExponential(2);
-  if (Number.isInteger(v)) return String(v);
-  return v.toFixed(a < 10 ? 2 : a < 100 ? 1 : 0);
-}
-
+}
 /* 坐标轴刻度格式化：按量程选小数位，避免出现 1.76e-3 / 1.13e-5 这类
- * 科学计数法（刻度看着像坏了），同时把 -0.00 归一成 0.00 */
-function fmtAxis(v, span) {
-  if (!Number.isFinite(v)) return '';
-  const s = Math.abs(span);
-  const d = s >= 10 ? 0 : s >= 1 ? 1 : s >= 0.1 ? 2 : s >= 0.01 ? 3 : 4;
-  let out = v.toFixed(d);
-  if (/^-0(\.0+)?$/.test(out)) out = out.slice(1);
-  return out;
-}
-const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+ * 科学计数法（刻度看着像坏了），同时把 -0.00 归一成 0.00 */const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // 注意：服务端仍在每次推送里下发 meta.units / meta.labels（来自 config.json 的
 // fieldUnits / fieldLabels，见 server.js 的 /api/state 与 WS hello），但本前端目前
@@ -859,13 +844,7 @@ window.addEventListener('resize', () => { needDraw = true; invalidateCanvasRects
 // 核心原则：只展示带 request_id 的新观测，绝不拿数据库里的旧值冒充本次结果。
 let COLLECT = { current: null, mockDevice: false, reportPaused: false, timeoutMs: 8000 };
 
-const pad2 = (n) => String(n).padStart(2, '0');
-function fmtClock(ts) {
-  if (!ts) return '';
-  const d = new Date(ts);
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${String(d.getMilliseconds()).padStart(3, '0')}`;
-}
-
+const pad2 = (n) => String(n).padStart(2, '0');
 /* 当前可用的下行通道：串口优先，其次 WiFi 轮询（拔掉 USB 也能下发） */
 function downlinkLabel() {
   if (S.portOpen) return 'USB 串口';
@@ -2102,19 +2081,7 @@ function voiceSnapshotIsStale(sv) {
   if (!sv || !sv.received_at) return false;
   const age = Date.now() - Number(sv.received_at);
   return Number.isFinite(age) && age > VOICE_STALE_MS;
-}
-
-function voiceAgoText(ts) {
-  const ms = Date.now() - Number(ts);
-  if (!Number.isFinite(ms) || ms < 0) return '';
-  const m = Math.floor(ms / 60000);
-  if (m < 1) return '刚刚';
-  if (m < 60) return `${m} 分钟前`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h} 小时前`;
-  return `${Math.floor(h / 24)} 天前`;
-}
-
+}
 /* 链路自检：把「录音为什么没到页面」直接摊开说清楚。
  *
  * 真实成因（2026-11-12 实测）：录音在板端完成后**不是走 USB 串口**，而是板端用 WiFi
