@@ -16,6 +16,8 @@ const { smooth, lowerBoundByTime } = window.ChartPure;
 /* 纯格式化（HTML 转义 / 时钟 / 数字 / 相对时间）来自 public/lib/fmt-pure.js。 */
 const { escHtml, fmtClock, fmtNum, fmtAxis, agoText } = window.FmtPure;
 const voiceAgoText = (ts) => agoText(ts);
+/* 多源样本摘要来自 public/lib/source-sample-pure.js。 */
+const { srcSample } = window.SourceSamplePure;
 /* 事件行纯逻辑在 public/lib/voice-event-pure.js；这里把本页的文案表/时钟/转义注入进去。 */
 const voiceEventRow = (e) => window.VoiceEventPure.voiceEventRow(e, { textOf: (k) => VOICE_EVENT_TEXT[k], fmtClock, escHtml });
 
@@ -3683,16 +3685,7 @@ function srcStatusClass(s) {
   if (s === 'failed') return 'tag tag-err';
   return 'tag';
 }
-function fmtAge(ms) { if (ms == null) return '—'; if (ms < 1000) return ms + ' ms'; return (ms / 1000).toFixed(1) + ' s'; }
-function srcSample(src, s) {
-  if (!s || !s.sample) return '—';
-  const x = s.sample;
-  if (src === 'motion') return `acc (${x.acc_x_g != null ? x.acc_x_g : '?'}, ${x.acc_y_g != null ? x.acc_y_g : '?'}, ${x.acc_z_g != null ? x.acc_z_g : '?'}) g`;
-  if (src === 'network') return `rssi ${x.rssi != null ? x.rssi : '—'} dBm · ${x.transport || '—'}`;
-  if (src === 'position') return `lat ${x.lat}, lon ${x.lon}${x.label ? ' · ' + x.label : ''}`;
-  return JSON.stringify(x);
-}
-function renderSources() {
+function fmtAge(ms) { if (ms == null) return '—'; if (ms < 1000) return ms + ' ms'; return (ms / 1000).toFixed(1) + ' s'; }function renderSources() {
   if (!els.sourcesGrid) return;
   const list = SRC.sources || [];
   if (els.sourcesTag) {
