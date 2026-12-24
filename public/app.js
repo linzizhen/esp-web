@@ -848,7 +848,6 @@ window.addEventListener('resize', () => { needDraw = true; invalidateCanvasRects
 // 核心原则：只展示带 request_id 的新观测，绝不拿数据库里的旧值冒充本次结果。
 let COLLECT = { current: null, mockDevice: false, reportPaused: false, timeoutMs: 8000 };
 
-const pad2 = (n) => String(n).padStart(2, '0');
 /* 当前可用的下行通道：串口优先，其次 WiFi 轮询（拔掉 USB 也能下发） */
 function downlinkLabel() {
   if (S.portOpen) return 'USB 串口';
