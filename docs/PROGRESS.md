@@ -5,8 +5,8 @@
 > 下面的逐周叙述手工维护，细节全部链接到 `docs/` 里的周文档。
 
 <!-- AUTO:START -->
-> HEAD：`6af39b0`（2026-12-10）
-> 已推进到：**第 18 周**（最新发布标签 `v1.7.3-week18`）
+> HEAD：`4bbcc0d`（2026-12-14）
+> 已推进到：**第 18 周**（最新发布标签 `v1.7.19-week18`）
 
 | 周 | 发布标签 | 文档 |
 |---|---|---|
@@ -27,7 +27,7 @@
 | 第 15 周 | `v1.6.1-week15` | [week15-integration.md](week15-integration.md) |
 | 第 16 周 | `v1.6.2-week16`<br>`v1.6.3-week16`<br>`v1.6.4-week16`<br>`v1.6.5-week16`<br>`v1.6.6-week16`<br>`v1.6.7-week16`<br>`v1.6.8-week16`<br>`v1.6.9-week16` | [week16-ux-eval.md](week16-ux-eval.md) |
 | 第 17 周 | `v1.7.0-week17` | [week17-migration.md](week17-migration.md) |
-| 第 18 周 | `v1.7.1-week18`<br>`v1.7.2-week18`<br>`v1.7.3-week18` | [week18-acceptance.md](week18-acceptance.md) |
+| 第 18 周 | `v1.7.1-week18`<br>`v1.7.2-week18`<br>`v1.7.3-week18`<br>`v1.7.4-week18`<br>`v1.7.5-week18`<br>`v1.7.6-week18`<br>`v1.7.7-week18`<br>`v1.7.8-week18`<br>`v1.7.9-week18`<br>`v1.7.10-week18`<br>`v1.7.11-week18`<br>`v1.7.12-week18`<br>`v1.7.13-week18`<br>`v1.7.14-week18`<br>`v1.7.15-week18`<br>`v1.7.16-week18`<br>`v1.7.17-week18`<br>`v1.7.18-week18`<br>`v1.7.19-week18` | [week18-acceptance.md](week18-acceptance.md) |
 <!-- AUTO:END -->
 
 ---
